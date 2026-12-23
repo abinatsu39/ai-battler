@@ -320,6 +320,53 @@
       .rank-row .r-sub { font-size: 11px; color: var(--ink-2); }
       .rank-row .r-score { font-weight: 700; text-align: right; }
       .net-toggle-on { background: var(--accent-soft); border-color: var(--accent); }
+
+      /* ---------- screen switching / home / comfort ---------- */
+      .layout { display: block; }
+      .screen-hidden { display: none !important; }
+      .screen-nav { display: flex; gap: 6px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; margin-bottom: 14px; }
+      .screen-nav button { flex: 1 1 auto; min-width: 86px; appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-weight: 900; font-size: 14px; border-radius: 10px; padding: 9px 8px; min-height: 44px; cursor: pointer; }
+      .screen-nav button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      @media (prefers-color-scheme: dark) { .screen-nav button.active { background: var(--accent); color: #131a16; border-color: var(--accent); } }
+      .screen-nav button.attention { border-color: var(--enemy); box-shadow: inset 0 0 0 1px var(--enemy); color: var(--enemy); }
+      .screen-nav button:disabled { opacity: .45; cursor: not-allowed; }
+      .home-machine { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+      .home-machine .bot-avatar { width: 110px; height: 110px; }
+      .home-name { font-size: 24px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+      .home-meta { color: var(--ink-2); font-size: 13.5px; font-weight: 700; margin-top: 4px; }
+      .home-nav-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+      .home-nav-btn { appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); border-radius: 14px; padding: 18px 14px; font: inherit; cursor: pointer; text-align: left; min-height: 84px; }
+      .home-nav-btn b { display: block; font-size: 18px; font-weight: 900; }
+      .home-nav-btn span { display: block; font-size: 12px; color: var(--ink-2); margin-top: 4px; line-height: 1.45; }
+      .home-nav-btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .home-nav-btn.primary span { color: inherit; opacity: .8; }
+      @media (prefers-color-scheme: dark) { .home-nav-btn.primary { background: var(--accent); color: #131a16; border-color: var(--accent); } }
+      .home-nav-btn.attention { border-color: var(--enemy); box-shadow: inset 0 0 0 2px var(--enemy); background: #fff7ed; }
+      @media (prefers-color-scheme: dark) { .home-nav-btn.attention { background: #2a1a10; } }
+      .home-nav-btn:disabled { opacity: .45; cursor: not-allowed; }
+      .opp-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+      .opp-tabs button { appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-weight: 900; font-size: 13px; border-radius: 99px; padding: 7px 13px; min-height: 40px; cursor: pointer; }
+      .opp-tabs button.active { background: var(--enemy); border-color: var(--enemy); color: #fff; }
+      .opp-tabs button:disabled { opacity: .45; cursor: not-allowed; }
+      .opp-hint { font-size: 12.5px; color: var(--ink-2); background: var(--panel-2); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+      .opp-hint .btn { margin-top: 6px; }
+      .battle-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.14); padding: 8px 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); display: none; }
+      .battle-sticky.show { display: block; }
+      .battle-sticky-inner { max-width: 1180px; margin: 0 auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .battle-sticky .sim-result { flex: 1 1 180px; }
+      .speed-ctrl { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
+      .speed-ctrl button { appearance: none; border: 0; border-right: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-weight: 900; font-size: 13px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+      .speed-ctrl button:last-child { border-right: 0; }
+      .speed-ctrl button.active { background: var(--ink); color: var(--bg); }
+      @media (prefers-color-scheme: dark) { .speed-ctrl button.active { background: var(--accent); color: #131a16; } }
+      .speed-label { font-size: 11px; color: var(--ink-2); font-weight: 900; letter-spacing: .06em; }
+      body.battle-active { padding-bottom: 92px; }
+      .preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 6px; }
+      .preset-card { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 10px 12px; }
+      .preset-card .p-name { width: 100%; font: inherit; font-weight: 900; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 40px; }
+      .preset-card .p-sum { font-size: 11.5px; color: var(--ink-2); margin: 7px 0; line-height: 1.5; min-height: 2.6em; }
+      .preset-card .p-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+      .preset-card .p-btns .btn { min-height: 38px; padding: 6px 11px; font-size: 12.5px; }
     </style>
   </head>
   <body>
@@ -338,14 +385,44 @@
         <button class="btn" id="guideBtn" type="button">そこへ移動</button>
       </div>
       <div class="achv-toast" id="achvToast" hidden></div>
-      <div class="progress-wrap" aria-label="ラダー進捗">
+      <div class="progress-wrap screen-section" data-screen="home" aria-label="ラダー進捗">
         <div class="progress-head"><span id="progressText">ラダー撃破 0 / 8</span><span id="nextOppText"></span><span style="flex:1"></span><span id="endlessBestText"></span></div>
         <div class="progress-track"><i id="progressFill"></i></div>
       </div>
 
+
+      <nav class="screen-nav" id="screenNav" aria-label="画面切替">
+        <button type="button" data-goto="home" class="active">ホーム</button>
+        <button type="button" data-goto="design">設計</button>
+        <button type="button" data-goto="battle">対戦</button>
+        <button type="button" data-goto="audit" id="navAuditBtn">監査</button>
+        <button type="button" data-goto="online">オンライン</button>
+        <button type="button" data-goto="records">記録</button>
+      </nav>
+
+      <section class="panel screen-section" data-screen="home" id="homePanel" aria-label="ホーム">
+        <h2><span class="sq"></span>AIバトラー</h2>
+        <p class="sub">AIマシンを設計して、自動バトルで戦わせるゲームです。まず「設計」か「対戦」へどうぞ。</p>
+        <div class="home-machine">
+          <div class="bot-avatar" id="homeAvatar"></div>
+          <div style="flex:1;min-width:200px;">
+            <div class="home-name" id="homeName">UNIT-01</div>
+            <div class="home-meta" id="homeMeta">—</div>
+            <div class="home-meta" id="homeNext">—</div>
+          </div>
+        </div>
+        <div class="home-nav-grid">
+          <button class="home-nav-btn primary" type="button" data-goto="design"><b>設計する</b><span>能力・戦術・モジュールを調整する</span></button>
+          <button class="home-nav-btn primary" type="button" data-goto="battle"><b>対戦する</b><span>相手を選んで事前検証 → バトル開始</span></button>
+          <button class="home-nav-btn" type="button" data-goto="audit" id="homeAuditBtn"><b>監査する</b><span id="homeAuditText">進化系統の採用／却下／巻き戻し</span></button>
+          <button class="home-nav-btn" type="button" data-goto="online"><b>オンライン</b><span>ゴースト対戦・フレンド・ランキング</span></button>
+          <button class="home-nav-btn" type="button" data-goto="records"><b>記録</b><span>実績・設計コード共有・遊び方</span></button>
+        </div>
+      </section>
+
       <div class="layout">
         <!-- ============ DESIGN ============ -->
-        <section class="panel" id="designPanel" aria-label="マシン設計">
+        <section class="panel screen-section" data-screen="design" id="designPanel" aria-label="マシン設計">
           <h2><span class="sq"></span>マシン設計</h2>
           <p class="sub">戦うのはAI同士。あなたの仕事は「設計」——能力の配分、戦術の癖、搭載モジュールで勝敗が決まります。</p>
 
@@ -396,17 +473,30 @@
             <button class="btn" id="presetBalanced" type="button">バランス型に戻す</button>
             <button class="btn" id="randomBuild" type="button">ランダム設計</button>
           </div>
+          <h2 style="margin-top:18px;"><span class="sq"></span>設計プリセット<span style="font-size:12px;color:var(--ink-2);font-weight:700;">（3つまで保存）</span></h2>
+          <p class="sub" style="margin-bottom:8px;">今の設計を名前つきで保存しておけます。別のビルドを試してから、ワンタップで戻せます。</p>
+          <div class="preset-grid" id="presetGrid"></div>
+
         </section>
 
         <!-- ============ RIGHT ============ -->
         <div>
-          <section class="panel" aria-label="対戦相手">
+          <section class="panel screen-section" data-screen="battle" id="oppPanel" aria-label="対戦相手">
             <h2><span class="sq enemy"></span>対戦相手ラダー</h2>
             <p class="sub">下から順に強くなります。勝つと能力ポイントの上限が増え、設計の幅が広がります。コードで読み込んだ相手もここに並び、同じ流れで戦えます。全8体撃破で「エンドレス」（階層連戦）が末尾に解放されます。</p>
+            <div class="opp-tabs" id="oppTabs" role="tablist" aria-label="相手の種類">
+              <button type="button" data-opp-tab="ladder" class="active">ラダー</button>
+              <button type="button" data-opp-tab="ghost">ゴースト・フレンド</button>
+              <button type="button" data-opp-tab="endless">エンドレス</button>
+              <button type="button" data-opp-tab="code">コード対戦</button>
+            </div>
+            <div class="opp-hint" id="oppHintGhost" hidden>ゴースト／フレンドの相手は「オンライン」画面で一覧を読み込むかランダムマッチすると、ここに並びます。フレンドの最新版で戦うのもオンライン画面から選べます。<br><button class="btn" type="button" data-goto="online">オンライン画面へ</button></div>
+            <div class="opp-hint" id="oppHintCode" hidden>コード対戦相手は「記録」画面の設計コード共有で読み込むと、ここに並びます。<br><button class="btn" type="button" data-goto="records">記録画面へ（コード共有）</button></div>
+            <div class="opp-hint" id="oppHintEndless" hidden>エンドレスは全8体撃破で解放されます。階層が上がるほど強い相手との連戦で、ベスト記録が残ります。</div>
             <div class="opp-list" id="oppList"></div>
           </section>
 
-          <section class="panel" id="codePanel" aria-label="設計コード共有">
+          <section class="panel screen-section" data-screen="records" id="codePanel" aria-label="設計コード共有">
             <h2><span class="sq"></span>設計コード共有</h2>
             <p class="sub">今の設計（名前・能力配分・戦術・モジュール・世代と採用系統）を1本の文字列コードにできます。友達に渡せば相手として戦え、受け取ったコードは自分の設計として取り込むこともできます。これが将来のオンライン対戦のデータ形式になります。</p>
 
@@ -430,7 +520,7 @@
             <p class="howto" style="margin:10px 0 0;">コード対戦相手はこの端末に保存され、リロードしても残ります。相手を選んでアリーナで「事前検証 → バトル開始」すれば、通常の相手と同じ流れで戦えます。</p>
           </section>
 
-          <section class="panel" id="onlinePanel" aria-label="オンライン対戦">
+          <section class="panel screen-section" data-screen="online" id="onlinePanel" aria-label="オンライン対戦">
             <h2><span class="sq"></span>オンライン対戦（ゴースト＆フレンド）</h2>
             <p class="sub">自分のAIを「ゴーストプール」に登録すると、他のプレイヤーのAIと非同期で戦えます。相手が今遊んでいなくても成立するゴースト対戦です。対戦は既存のコード対戦と同じ経路（事前検証→バトル→進化監査）で流れます。</p>
 
@@ -485,7 +575,7 @@
             </div>
           </section>
 
-          <section class="panel" aria-label="アリーナ">
+          <section class="panel screen-section" data-screen="battle" id="arenaPanel" aria-label="アリーナ">
             <h2><span class="sq enemy"></span>アリーナ</h2>
             <p class="sub">まず「事前検証」で同じ対戦を50回シミュレーションし、推定勝率を見てから本番へ。</p>
             <div class="vs-row">
@@ -531,7 +621,7 @@
             <div class="log mono" id="battleLog" aria-live="polite"></div>
           </section>
 
-          <section class="panel" id="reportPanel" hidden aria-label="分析レポート">
+          <section class="panel screen-section" data-screen="battle" id="reportPanel" hidden aria-label="分析レポート">
             <h2><span class="sq"></span>分析レポート</h2>
             <p class="sub" id="reportSub"></p>
             <div class="report-summary" id="reportSummary"></div>
@@ -547,7 +637,7 @@
             </div>
           </section>
 
-          <section class="panel" id="evoPanel" aria-label="進化監査">
+          <section class="panel screen-section" data-screen="audit" id="evoPanel" aria-label="進化監査">
             <h2><span class="sq"></span>進化監査 v2</h2>
             <p class="sub">バトルが終わるたびに、あなたのマシンは少しずつ違う3つの系統へ自動進化します。各系統は全8相手×30回＝240回のシミュレーションで監査されます（現行設計と各系統で同じ乱数シードを使い、運の偏りではなく設計差で比べられます）。監査レポートを見て、採用する系統を1つ選んでください。採用しなければ今の設計のまま、巻き戻せば前世代に戻ります。</p>
             <div id="evoPending"></div>
@@ -561,13 +651,13 @@
             <div id="evoCollection"></div>
           </section>
 
-          <section class="panel" id="achvPanel" aria-label="実績">
+          <section class="panel screen-section" data-screen="records" id="achvPanel" aria-label="実績">
             <h2><span class="sq"></span>実績<span style="font-size:12px;color:var(--ink-2);font-weight:700;" id="achvCount"></span></h2>
             <p class="sub">遊び込むほど解除されます。解除するとガイドバーの下に通知が出ます。一部のモジュールは撃破数・進化の採用回数・エンドレス到達階層で解放されます。</p>
             <div class="achv-grid" id="achvGrid"></div>
           </section>
 
-          <section class="panel" aria-label="遊び方">
+          <section class="panel screen-section" data-screen="records" id="howtoPanel" aria-label="遊び方">
             <p class="howto" style="margin:0;">
               <b>遊び方：</b>①左でマシンを設計する → ②相手を選ぶ → ③事前検証で推定勝率を確認 → ④バトル開始（自動で戦います）→ ⑤レポートの所見を読んで設計を直し、再戦。
               勝つと<b>能力ポイント上限 +3</b>、負けても<b> +1</b>（学習）増えます。全8体撃破が目標です。全撃破で<b>エンドレスモード</b>（階層が上がるほど強い相手との連戦・ベスト記録）が解放され、<b>実績</b>や撃破数に応じて新しいモジュールも解放されます。
@@ -577,6 +667,18 @@
             </p>
           </section>
         </div>
+      </div>
+    </div>
+
+    <div class="battle-sticky" id="battleSticky" aria-label="バトル操作">
+      <div class="battle-sticky-inner">
+        <span class="speed-label">速度</span>
+        <span class="speed-ctrl" id="speedCtrl">
+          <button type="button" data-speed="1" class="active">1倍</button>
+          <button type="button" data-speed="2">2倍</button>
+          <button type="button" data-speed="skip">結果までスキップ</button>
+        </span>
+        <span id="battleStickySlot" style="display:contents"></span>
       </div>
     </div>
 
@@ -675,6 +777,10 @@ var state = {
   onlineOptOut: false,   // true = do not publish my machine to the ghost pool
   poolSig: "",           // signature of last successful pool publish (write suppression)
   friends: [],           // [playerId,...] — machines are always re-fetched fresh from the pool
+  currentScreen: "home", // active screen id (home/design/battle/audit/online/records)
+  presets: [null, null, null], // design presets [{name, snap}]
+  speedMode: "1",        // battle speed: "1" | "2" | "skip"
+  oppTab: "ladder",      // opponent category tab in the battle screen
   friendRecords: {},     // playerId -> { w, l } my record vs that friend
   onlineOpponents: []    // session-only ghost/friend opponents fetched from the pool (id prefix "net-")
 };
@@ -731,7 +837,9 @@ function saveProgress() {
       evoCollection: state.evoCollection, lastSim: state.lastSim,
       playerId: state.playerId, playerName: state.playerName,
       onlineOptOut: state.onlineOptOut, poolSig: state.poolSig,
-      friends: state.friends, friendRecords: state.friendRecords
+      friends: state.friends, friendRecords: state.friendRecords,
+      currentScreen: state.currentScreen, presets: state.presets,
+      speedMode: state.speedMode, oppTab: state.oppTab
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (e) { /* storage unavailable (private mode etc.) — game continues in-memory */ }
@@ -904,6 +1012,18 @@ function loadProgress() {
       if (!state.cleared[ENEMIES[ni].id]) { state.selectedEnemy = ENEMIES[ni].id; break; }
     }
   }
+  if (typeof d.currentScreen === "string" && ["home", "design", "battle", "audit", "online", "records"].indexOf(d.currentScreen) >= 0) state.currentScreen = d.currentScreen;
+  if (Array.isArray(d.presets)) {
+    for (var pi = 0; pi < 3; pi++) {
+      var pr = d.presets[pi];
+      if (pr && typeof pr === "object") {
+        var psnap = validSnapshot(pr.snap || pr);
+        if (psnap) state.presets[pi] = { name: String(pr.name || ("プリセット" + (pi + 1))).slice(0, 20), snap: psnap };
+      }
+    }
+  }
+  if (d.speedMode === "1" || d.speedMode === "2" || d.speedMode === "skip") state.speedMode = d.speedMode;
+  if (["ladder", "ghost", "endless", "code"].indexOf(d.oppTab) >= 0) state.oppTab = d.oppTab;
   return true;
 }
 function clearProgress() {
@@ -1312,7 +1432,7 @@ function setBattleLock(locked) {
   battleLock = locked;
   $("battleLockNote").hidden = !locked;
   $("designPanel").classList.toggle("is-locked", locked);
-  var els = document.querySelectorAll("#designPanel button, #designPanel input, #oppList button, #evoPanel button, #resetAllBtn, #codePanel button, #codePanel textarea, #onlinePanel button, #onlinePanel input");
+  var els = document.querySelectorAll("#designPanel button, #designPanel input, #oppList button, #evoPanel button, #resetAllBtn, #codePanel button, #codePanel textarea, #onlinePanel button, #onlinePanel input, #screenNav button, .home-nav-btn, #oppTabs button");
   Array.prototype.forEach.call(els, function (el) { el.disabled = locked; });
   if (!locked) { renderDesign(); renderOpponents(); renderEvo(); renderCodeOpponents(); refreshExportCode(); }
 }
@@ -1375,6 +1495,7 @@ function renderOpponents() {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "opp" + (state.selectedEnemy === e.id ? " selected" : "") + (unlocked ? "" : " locked");
+    b.setAttribute("data-cat", "ladder");
     b.disabled = !unlocked || battleLock;
     var stateHtml = state.cleared[e.id] ? '<span class="opp-state win">撃破済</span>'
       : (unlocked ? '<span class="opp-state next">挑戦可</span>' : '<span class="opp-state">未開放</span>');
@@ -1397,6 +1518,7 @@ function renderOpponents() {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "opp" + (state.selectedEnemy === "endless" ? " selected" : "") + (unlockedE ? "" : " locked");
+    b.setAttribute("data-cat", "endless");
     b.disabled = !unlockedE || battleLock;
     var stHtml = unlockedE
       ? '<span class="opp-state next">ベスト ' + state.endlessBest + ' 階</span>'
@@ -1418,6 +1540,7 @@ function renderOpponents() {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "opp" + (state.selectedEnemy === e.id ? " selected" : "");
+    b.setAttribute("data-cat", "code");
     b.disabled = battleLock;
     b.innerHTML = '<span class="opp-face">' + botSVG(e.color, dominantStat(e.stats), 40) + '</span>'
       + '<span class="opp-meta"><span class="opp-name">C. ' + escHtml(e.name) + '｜コード対戦相手・第' + e.generation + '世代</span>'
@@ -1436,6 +1559,7 @@ function renderOpponents() {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "opp" + (state.selectedEnemy === e.id ? " selected" : "");
+    b.setAttribute("data-cat", "ghost");
     b.disabled = battleLock;
     b.innerHTML = '<span class="opp-face">' + botSVG(e.color, dominantStat(e.stats), 40) + '</span>'
       + '<span class="opp-meta"><span class="opp-name">ON. ' + escHtml(e.name) + '｜オンライン対戦相手・第' + e.generation + '世代</span>'
@@ -1451,6 +1575,7 @@ function renderOpponents() {
     list.appendChild(b);
   });
   renderCodeOpponents();
+  applyOppTab();
 }
 function endlessEnemy() {
   var floor = state.endlessFloor;
@@ -1519,6 +1644,7 @@ function rankName() {
 }
 function clearedCount() { return Object.keys(state.cleared).length; }
 function renderStatus() {
+  renderHome();
   $("recordLabel").textContent = state.wins + "勝 " + state.losses + "敗";
   $("rankLabel").textContent = rankName();
   $("genLabel").textContent = "第" + state.generation + "世代";
@@ -1580,6 +1706,7 @@ function renderGuide() {
 var cv = $("stage"), ctx = cv.getContext("2d");
 var play = null; // { result, startAt, idx, floaters, beams, lungeA, lungeB, shakeUntil, finished }
 var SPEED = 1.7;
+function effectiveSpeed() { return state.speedMode === "2" ? SPEED * 2 : SPEED; }
 
 function logLine(text, cls) {
   var log = $("battleLog");
@@ -1629,6 +1756,13 @@ function startBattle() {
   setHp("E", res.fighterB.maxHp, res.fighterB.maxHp);
   hideReport();
   logLine("バトル開始：" + state.name + " vs " + e.name + "（" + e.title + "）", "l-sys");
+  if (state.speedMode === "skip") {
+    logLine("速度設定「結果までスキップ」：演出とログを飛ばして結果を表示します。", "l-sys");
+    setHp("P", res.endHpA, res.fighterA.maxHp);
+    setHp("E", res.endHpB, res.fighterB.maxHp);
+    finishBattle();
+    return;
+  }
   requestAnimationFrame(frame);
 }
 function stopBattle(silent) {
@@ -1709,7 +1843,10 @@ function finishBattle() {
   checkAchievements(false);
   saveProgress();
   renderEvo();
-  logLine("進化監査 v2：3つの進化系統が生成されました。レポートの下で監査できます。", "l-sys");
+  logLine("進化監査 v2：3つの進化系統が生成されました。監査画面へ移動します。", "l-sys");
+  if (state.pendingEvo && state.pendingEvo.branches && state.pendingEvo.branches.length) {
+    setTimeout(function () { showScreen("audit"); }, 1300);
+  }
 }
 
 function frame(ts) {
@@ -1718,7 +1855,7 @@ function frame(ts) {
   var dt = Math.min(0.05, (ts - play.lastTs) / 1000);
   play.lastTs = ts;
   if (!play.finished) {
-    play.t += dt * SPEED;
+    play.t += dt * effectiveSpeed();
     var res = play.res;
     while (play.idx < res.events.length && res.events[play.idx].t <= play.t) {
       var ev = res.events[play.idx++];
@@ -1950,7 +2087,7 @@ function showReport(res, won) {
   $("coachList").innerHTML = coachComments(res, won).map(function (c) { return "<li>" + escHtml(c) + "</li>"; }).join("");
   var idx = ENEMIES.indexOf(e);
   $("nextOppBtn").style.display = (won && !isCodeEnemyId(e.id) && idx >= 0 && idx + 1 < ENEMIES.length) ? "" : "none";
-  $("reportPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  /* report stays in the battle screen; the audit auto-switch follows */
 }
 function hideReport() { $("reportPanel").hidden = true; }
 
@@ -2455,8 +2592,10 @@ function selectOnlineOpponent(entry, viaLabel) {
   renderOpponents(); renderVS();
   $("simResult").textContent = ""; hideReport();
   saveProgress();
+  state.oppTab = "ghost"; saveProgress();
   logLine((viaLabel || "オンライン対戦") + "：プレイヤー「" + entry.playerName + "」のAI「" + entry.machineName + "」を対戦相手に選びました。アリーナで事前検証→バトル開始できます。", "l-sys");
-  $("stage").scrollIntoView({ behavior: "smooth", block: "center" });
+  showScreen("battle");
+  setTimeout(function () { var st = $("stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
 }
 function ghostItemHtml(e, extraBtn) {
   return '<span class="opp-face" style="width:40px;height:40px;flex:none;background:var(--stage);border-radius:9px;display:grid;place-items:center;overflow:hidden;">' + botSVG(e.color, dominantStat(e.stats), 34) + '</span>'
@@ -2732,26 +2871,35 @@ $("fetchRankingBtn").addEventListener("click", function () {
   });
 });
 $("offlinePlayBtn").addEventListener("click", function () {
-  $("oppList").scrollIntoView({ behavior: "smooth", block: "center" });
+  showScreen("battle");
 });
 
 /* ================= WIRING ================= */
 $("guideBtn").addEventListener("click", function () {
   var el = document.getElementById(guideTargetId);
-  if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
-  el.classList.add("guide-highlight");
-  setTimeout(function () { el.classList.remove("guide-highlight"); }, 1800);
+  var screenFor = { simBtn: "battle", fightBtn: "battle", stage: "battle", oppList: "battle", evoPanel: "audit", designPanel: "design", onlinePanel: "online", codePanel: "records" };
+  var scr = screenFor[guideTargetId] || "battle";
+  if (guideTargetId === "oppList" && state.pendingEvo) scr = "battle";
+  showScreen(scr);
+  setTimeout(function () {
+    var el2 = document.getElementById(guideTargetId);
+    if (!el2) return;
+    el2.scrollIntoView({ behavior: "smooth", block: "center" });
+    el2.classList.add("guide-highlight");
+    setTimeout(function () { el2.classList.remove("guide-highlight"); }, 1800);
+  }, 90);
+  void el;
 });
 $("fightBtn").addEventListener("click", startBattle);
-$("rematchBtn").addEventListener("click", function () { $("stage").scrollIntoView({ behavior: "smooth", block: "center" }); startBattle(); });
+$("rematchBtn").addEventListener("click", function () { showScreen("battle"); setTimeout(function () { var st = $("stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); startBattle(); });
 $("nextOppBtn").addEventListener("click", function () {
   var idx = ENEMIES.indexOf(currentEnemy());
   if (idx + 1 < ENEMIES.length) {
     state.selectedEnemy = ENEMIES[idx + 1].id;
     stopBattle(true); renderOpponents(); renderVS(); $("simResult").textContent = ""; hideReport();
     saveProgress();
-    $("stage").scrollIntoView({ behavior: "smooth", block: "center" });
+    showScreen("battle");
+    setTimeout(function () { var st = $("stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
   }
 });
 $("copyCodeBtn").addEventListener("click", function () {
@@ -2800,7 +2948,7 @@ $("importAsSelfBtn").addEventListener("click", function () {
   renderStatus(); renderOpponents(); renderDesign(); renderEvo(); refreshExportCode(); saveProgress();
   logLine("設計コードから自分の設計を読み込みました：第" + state.generation + "世代「" + state.name + "」。", "l-sys");
 });
-$("toDesignBtn").addEventListener("click", function () { $("designPanel").scrollIntoView({ behavior: "smooth", block: "start" }); });
+$("toDesignBtn").addEventListener("click", function () { showScreen("design"); });
 $("rollbackBtn").addEventListener("click", rollbackGeneration);
 $("rejectAllEvoBtn").addEventListener("click", function () {
   if (guardBattle("進化の却下")) return;
@@ -2831,6 +2979,7 @@ $("resetAllBtn").addEventListener("click", function () {
   state.achv = {}; state.evoCollection = {}; state.lastSim = null;
   state.playerName = ""; state.onlineOptOut = false; state.poolSig = "";
   state.friends = []; state.friendRecords = {}; state.onlineOpponents = [];
+  state.presets = [null, null, null]; state.speedMode = "1"; state.oppTab = "ladder";
   friendCache = {};
   prevDerived = { hp: null, int: null, crit: null };
   evoBaseline = null;
@@ -2840,7 +2989,7 @@ $("resetAllBtn").addEventListener("click", function () {
   $("simResult").textContent = "";
   $("importCode").value = ""; setImportFeedback("", true);
   hideReport();
-  renderStatus(); renderOpponents(); renderDesign(); renderEvo(); renderCodeOpponents(); renderAchievements(); refreshExportCode();
+  renderStatus(); renderOpponents(); renderDesign(); renderEvo(); renderCodeOpponents(); renderAchievements(); refreshExportCode(); renderPresets(); syncSpeedUI(); showScreen("home");
   $("playerNameInput").value = "";
   renderPublishState(); renderFriends(); renderDefense(null);
   logLine("設計データを初期化しました（保存データも消去）。プレイヤーIDは端末ごとに維持されます。オンライン登録を消す場合は「公開しない」を押してください。", "l-sys");
@@ -2857,6 +3006,161 @@ function fitCanvas() {
 }
 window.addEventListener("resize", fitCanvas);
 
+
+/* ================= SCREEN SWITCHING / HOME / PRESETS / SPEED ================= */
+var SCREEN_IDS = ["home", "design", "battle", "audit", "online", "records"];
+function showScreen(id, opts) {
+  opts = opts || {};
+  if (SCREEN_IDS.indexOf(id) < 0) id = "home";
+  if (state.playing && !opts.force) {
+    logLine("バトル中は画面を切り替えられません。バトル終了までロック中です。", "l-sys");
+    return;
+  }
+  state.currentScreen = id;
+  Array.prototype.forEach.call(document.querySelectorAll(".screen-section"), function (el) {
+    el.classList.toggle("screen-hidden", el.getAttribute("data-screen") !== id);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#screenNav button"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-goto") === id);
+  });
+  var sticky = $("battleSticky");
+  if (sticky) sticky.classList.toggle("show", id === "battle");
+  document.body.classList.toggle("battle-active", id === "battle");
+  if (!opts.keepScroll) window.scrollTo(0, 0);
+  if (id === "battle") setTimeout(fitCanvas, 30);
+  if (id === "audit") renderEvo();
+  if (id === "design") renderPresets();
+  renderHome();
+  if (!opts.skipSave) saveProgress();
+}
+function renderHome() {
+  var av = $("homeAvatar");
+  if (!av) return;
+  av.innerHTML = botSVG(state.color, dominantStat(state.stats), 96);
+  $("homeName").textContent = state.name;
+  var nx = nextUncleared();
+  $("homeMeta").textContent = "第" + state.generation + "世代 ／ " + rankName() + " ／ " + state.wins + "勝 " + state.losses + "敗 ／ 撃破 " + clearedCount() + " / " + ENEMIES.length;
+  $("homeNext").textContent = nx ? ("次の相手：" + nx.name + "｜" + nx.title) : "ラダー制覇！ エンドレスで記録更新に挑戦できます。";
+  var hasEvo = !!(state.pendingEvo && state.pendingEvo.branches && state.pendingEvo.branches.length);
+  var hab = $("homeAuditBtn");
+  if (hab) {
+    hab.classList.toggle("attention", hasEvo);
+    $("homeAuditText").textContent = hasEvo ? ("進化候補 " + state.pendingEvo.branches.length + " 系統が監査待ちです") : "進化系統の採用／却下／巻き戻し";
+  }
+  var nab = $("navAuditBtn");
+  if (nab) {
+    nab.classList.toggle("attention", hasEvo);
+    nab.textContent = hasEvo ? "監査（候補あり）" : "監査";
+  }
+}
+function applyOppTab() {
+  var tab = state.oppTab || "ladder";
+  Array.prototype.forEach.call(document.querySelectorAll("#oppTabs button"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-opp-tab") === tab);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#oppList .opp"), function (el) {
+    el.style.display = el.getAttribute("data-cat") === tab ? "" : "none";
+  });
+  var hg = $("oppHintGhost"), hc = $("oppHintCode"), he = $("oppHintEndless");
+  if (hg) hg.hidden = tab !== "ghost";
+  if (hc) hc.hidden = tab !== "code";
+  if (he) he.hidden = tab !== "endless";
+  // if the selected opponent is in another tab, keep selection (VS panel still shows it)
+}
+function setOppTab(tab) {
+  if (guardBattle("相手カテゴリの変更")) return;
+  state.oppTab = tab;
+  applyOppTab();
+  saveProgress();
+}
+function renderPresets() {
+  var grid = $("presetGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  for (var i = 0; i < 3; i++) {
+    (function (idx) {
+      var pr = state.presets[idx];
+      var card = document.createElement("div");
+      card.className = "preset-card";
+      var sum = pr ? ("合計 " + statSum(pr.snap.stats) + "pt ／ " + (pr.snap.modules.length ? pr.snap.modules.map(moduleName).join("・") : "モジュールなし") + " ／ マシン名：" + pr.snap.name) : "空きスロットです。「保存」で今の設計をここに残せます。";
+      card.innerHTML = '<input class="p-name" type="text" maxlength="20" placeholder="プリセット' + (idx + 1) + 'の名前" value="' + (pr ? escHtml(pr.name) : "") + '" aria-label="プリセット' + (idx + 1) + 'の名前">'
+        + '<div class="p-sum">' + escHtml(sum) + '</div>'
+        + '<div class="p-btns"><button type="button" class="btn btn-primary" data-p-save>保存</button>'
+        + '<button type="button" class="btn" data-p-load' + (pr ? "" : " disabled") + '>読込</button>'
+        + '<button type="button" class="btn" data-p-del' + (pr ? "" : " disabled") + '>削除</button></div>';
+      var nameInput = card.querySelector(".p-name");
+      nameInput.disabled = battleLock;
+      card.querySelector("[data-p-save]").disabled = battleLock;
+      card.querySelector("[data-p-save]").addEventListener("click", function () {
+        if (guardBattle("プリセットの保存")) return;
+        var nm = nameInput.value.trim() || ("プリセット" + (idx + 1));
+        state.presets[idx] = { name: nm.slice(0, 20), snap: designSnapshot() };
+        saveProgress(); renderPresets();
+        logLine("設計プリセット「" + state.presets[idx].name + "」を保存しました。", "l-sys");
+      });
+      var loadBtn = card.querySelector("[data-p-load]");
+      if (loadBtn) loadBtn.addEventListener("click", function () {
+        if (guardBattle("プリセットの読込")) return;
+        var p2 = state.presets[idx];
+        if (!p2) return;
+        applySnapshot(p2.snap);
+        syncTacticInputs();
+        onDesignChanged();
+        renderPresets();
+        logLine("設計プリセット「" + p2.name + "」を読み込みました。", "l-sys");
+      });
+      var delBtn = card.querySelector("[data-p-del]");
+      if (delBtn) delBtn.addEventListener("click", function () {
+        if (guardBattle("プリセットの削除")) return;
+        var p3 = state.presets[idx];
+        state.presets[idx] = null;
+        saveProgress(); renderPresets();
+        logLine("設計プリセット「" + (p3 ? p3.name : "") + "」を削除しました。", "l-sys");
+      });
+      grid.appendChild(card);
+    })(i);
+  }
+}
+function syncSpeedUI() {
+  Array.prototype.forEach.call(document.querySelectorAll("#speedCtrl button"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-speed") === state.speedMode);
+  });
+}
+function setSpeedMode(mode) {
+  state.speedMode = mode;
+  syncSpeedUI();
+  saveProgress();
+  if (mode === "skip" && state.playing && play && !play.finished) {
+    // jump straight to the result of the running battle
+    setHp("P", play.res.endHpA, play.res.fighterA.maxHp);
+    setHp("E", play.res.endHpB, play.res.fighterB.maxHp);
+    logLine("速度を「結果までスキップ」に切り替えました。結果を表示します。", "l-sys");
+    finishBattle();
+  }
+}
+function setupScreenUI() {
+  // move the real battle buttons into the fixed bottom bar (listeners preserved)
+  var slot = $("battleStickySlot");
+  var actions = document.querySelector(".arena-actions");
+  if (slot && actions) {
+    ["fightBtn", "simBtn", "simResult"].forEach(function (id) {
+      var el = $(id);
+      if (el) slot.appendChild(el);
+    });
+    actions.style.display = "none";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function (b) {
+    b.addEventListener("click", function () { showScreen(b.getAttribute("data-goto")); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#oppTabs button"), function (b) {
+    b.addEventListener("click", function () { setOppTab(b.getAttribute("data-opp-tab")); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#speedCtrl button"), function (b) {
+    b.addEventListener("click", function () { setSpeedMode(b.getAttribute("data-speed")); });
+  });
+  syncSpeedUI();
+}
+
 /* ================= INIT ================= */
 var restoredSave = loadProgress();
 buildDesignUI();
@@ -2870,6 +3174,9 @@ renderAchievements();
 checkAchievements(true);
 refreshExportCode();
 initOnline();
+setupScreenUI();
+renderPresets();
+showScreen(restoredSave ? state.currentScreen : "home", { skipSave: true, force: true });
 fitCanvas();
 if (restoredSave) {
   logLine("保存データを読み込みました：第" + state.generation + "世代・" + state.wins + "勝 " + state.losses + "敗から再開します。", "l-sys");
