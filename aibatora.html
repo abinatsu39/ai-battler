@@ -1,0 +1,3190 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>AIバトラー</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #e9edf0;
+        --panel: #ffffff;
+        --panel-2: #f2f5f3;
+        --ink: #131a16;
+        --ink-2: #55615a;
+        --line: #d3dcd6;
+        --accent: #4d7c0f;
+        --accent-bright: #65a30d;
+        --accent-soft: #ecfccb;
+        --enemy: #c2410c;
+        --enemy-bright: #f97316;
+        --stage: #101613;
+        --stage-2: #1a221d;
+        --stage-ink: #e6f2e4;
+        --good: #15803d;
+        --bad: #b91c1c;
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0f0c;
+          --panel: #141a16;
+          --panel-2: #1a211c;
+          --ink: #e9f2e7;
+          --ink-2: #9db3a4;
+          --line: #2b362e;
+          --accent: #a3e635;
+          --accent-bright: #bef264;
+          --accent-soft: #26331a;
+          --enemy: #fb923c;
+          --enemy-bright: #fdba74;
+          --good: #4ade80;
+          --bad: #f87171;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+        line-height: 1.55;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 14px 28px; }
+
+      /* ---------- status bar ---------- */
+      .statusbar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 10px 16px; margin-bottom: 14px;
+      }
+      .statusbar .sb-label { font-size: 11px; color: var(--ink-2); letter-spacing: .08em; display: block; line-height: 1.2; }
+      .statusbar .sb-value { font-weight: 900; font-size: 17px; line-height: 1.25; }
+      .statusbar .spacer { flex: 1; }
+      .btn {
+        appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        font: inherit; font-weight: 700; font-size: 14px; border-radius: 10px;
+        padding: 8px 16px; min-height: 40px; cursor: pointer;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      @media (prefers-color-scheme: dark) { .btn-primary { background: var(--accent); color: #131a16; border-color: var(--accent); } }
+      .btn-big { font-size: 16px; padding: 12px 22px; min-height: 48px; border-radius: 12px; }
+      .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+      .btn-enemy { background: var(--enemy); border-color: var(--enemy); color: #fff; }
+
+      /* ---------- layout ---------- */
+      .layout { display: grid; grid-template-columns: 392px minmax(0, 1fr); gap: 14px; align-items: start; }
+      @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+      .panel h2 { margin: 0 0 4px; font-size: 17px; font-weight: 900; display: flex; align-items: center; gap: 9px; }
+      .panel h2 .sq { width: 10px; height: 10px; background: var(--accent); border-radius: 3px; flex: none; }
+      .panel h2 .sq.enemy { background: var(--enemy-bright); }
+      .panel .sub { margin: 0 0 14px; font-size: 12.5px; color: var(--ink-2); }
+
+      /* ---------- design panel ---------- */
+      .bot-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+      .bot-avatar { width: 96px; height: 96px; flex: none; background: var(--stage); border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+      .bot-name-wrap { flex: 1; min-width: 0; }
+      .bot-name-wrap label { font-size: 11px; color: var(--ink-2); letter-spacing: .08em; display: block; margin-bottom: 4px; }
+      #botName {
+        width: 100%; font: inherit; font-weight: 900; font-size: 19px; color: var(--ink);
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-height: 44px;
+      }
+      .derived { display: flex; gap: 14px; margin-top: 8px; font-size: 12.5px; color: var(--ink-2); flex-wrap: wrap; }
+      .derived b { color: var(--ink); font-size: 14px; }
+      .swatches { display: flex; gap: 8px; margin: 2px 0 16px; align-items: center; }
+      .swatches .sw-label { font-size: 11px; color: var(--ink-2); letter-spacing: .08em; margin-right: 2px; }
+      .swatch { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+      .swatch.selected { border-color: var(--ink); }
+
+      .budget-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+      .budget-row .b-label { font-weight: 900; font-size: 14px; }
+      .budget-num { font-size: 22px; font-weight: 700; }
+      .budget-num.over { color: var(--bad); }
+      .stat-row { display: grid; grid-template-columns: 86px 40px 1fr 40px 30px; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px dashed var(--line); }
+      .stat-row:first-of-type { border-top: none; }
+      .stat-name { font-weight: 700; font-size: 13.5px; line-height: 1.25; }
+      .stat-name small { display: block; font-weight: 500; color: var(--ink-2); font-size: 10.5px; }
+      .stat-bar { height: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+      .stat-bar i { display: block; height: 100%; background: var(--accent-bright); border-radius: 99px; transition: width .15s ease; }
+      .stat-btn { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font-size: 19px; font-weight: 900; cursor: pointer; line-height: 1; padding: 0; }
+      .stat-btn:disabled { opacity: .35; cursor: not-allowed; }
+      .stat-val { font-weight: 700; font-size: 16px; text-align: right; }
+
+      .tactic { margin-top: 16px; }
+      .tactic-row { margin-bottom: 12px; }
+      .tactic-row .t-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13.5px; font-weight: 700; }
+      .tactic-row .t-head output { font-size: 13px; color: var(--accent); font-weight: 700; }
+      @media (prefers-color-scheme: light) { .tactic-row .t-head output { color: var(--accent); } }
+      .tactic-row small { color: var(--ink-2); font-size: 11.5px; display: block; margin-top: 1px; }
+      input[type="range"] { width: 100%; accent-color: var(--accent-bright); height: 36px; cursor: pointer; }
+
+      .modules { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+      @media (max-width: 420px) { .modules { grid-template-columns: 1fr; } }
+      .module {
+        text-align: left; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        border-radius: 12px; padding: 10px 12px; cursor: pointer; font: inherit; min-height: 44px;
+      }
+      .module b { display: block; font-size: 13.5px; font-weight: 900; }
+      .module span { display: block; font-size: 11.5px; color: var(--ink-2); margin-top: 2px; line-height: 1.45; }
+      .module.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+      .module .mod-tag { font-size: 10px; color: var(--accent); font-weight: 900; letter-spacing: .06em; }
+      @media (prefers-color-scheme: light) { .module .mod-tag { color: var(--accent); } }
+      .design-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+      /* ---------- opponents ---------- */
+      .opp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: 8px; }
+      .opp {
+        display: flex; gap: 10px; align-items: center; text-align: left; width: 100%;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        border-radius: 12px; padding: 10px; cursor: pointer; font: inherit; min-height: 44px;
+      }
+      .opp.selected { border-color: var(--enemy); box-shadow: inset 0 0 0 1px var(--enemy); }
+      .opp.locked { opacity: .45; cursor: not-allowed; }
+      .opp .opp-face { width: 46px; height: 46px; flex: none; background: var(--stage); border-radius: 9px; display: grid; place-items: center; overflow: hidden; }
+      .opp .opp-meta { min-width: 0; flex: 1; }
+      .opp .opp-name { font-weight: 900; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+      .opp .opp-desc { font-size: 11px; color: var(--ink-2); line-height: 1.4; }
+      .opp .opp-state { font-size: 11px; font-weight: 900; flex: none; }
+      .opp .opp-state.win { color: var(--good); }
+      .opp .opp-state.next { color: var(--enemy); }
+
+      /* ---------- arena ---------- */
+      .vs-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; margin-bottom: 12px; }
+      .vs-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+      .vs-card .vs-name { font-weight: 900; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .vs-card .vs-stats { font-size: 11.5px; color: var(--ink-2); margin-top: 3px; line-height: 1.5; }
+      .vs-card .vs-stats b { color: var(--ink); }
+      .vs-mid { display: grid; place-items: center; font-weight: 900; font-size: 19px; color: var(--ink-2); font-style: italic; }
+      .hp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+      .hp-box .hp-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+      .hp-bar { height: 14px; background: var(--stage-2); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+      .hp-bar i { display: block; height: 100%; width: 100%; transition: width .18s ease; }
+      .hp-bar .fill-p { background: var(--accent-bright); }
+      .hp-bar .fill-e { background: var(--enemy-bright); }
+      .hp-bar.low i { background: var(--bad) !important; }
+      .stage-wrap { background: var(--stage); border-radius: 12px; overflow: hidden; position: relative; }
+      canvas#stage { display: block; width: 100%; height: auto; }
+      .stage-banner {
+        position: absolute; inset: 0; display: none; place-items: center; text-align: center;
+        background: rgba(8, 12, 9, .55); color: #f2f7ef; padding: 16px;
+      }
+      .stage-banner.show { display: grid; }
+      .stage-banner .b-big { font-size: clamp(26px, 6vw, 42px); font-weight: 900; letter-spacing: .04em; }
+      .stage-banner .b-sub { font-size: 14px; opacity: .85; margin-top: 4px; }
+      .arena-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+      .sim-result { font-size: 13px; color: var(--ink-2); }
+      .sim-result b { color: var(--ink); font-size: 15px; }
+      .log {
+        margin-top: 12px; background: var(--stage); color: var(--stage-ink); border-radius: 12px;
+        padding: 10px 14px; height: 168px; overflow-y: auto; font-size: 12px; line-height: 1.7;
+      }
+      .log .l-skill { color: #fde68a; }
+      .log .l-crit { color: #fda4af; }
+      .log .l-heal { color: #86efac; }
+      .log .l-sys { color: #9db3a4; }
+      .log div { overflow-wrap: anywhere; }
+
+      /* ---------- report ---------- */
+      .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 12px; }
+      .metric { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+      .metric .m-label { font-size: 11px; color: var(--ink-2); }
+      .metric .m-value { font-size: 20px; font-weight: 700; line-height: 1.3; }
+      .metric .m-vs { font-size: 11px; color: var(--ink-2); }
+      .coach { background: var(--accent-soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+      .coach h3 { margin: 0 0 6px; font-size: 14px; font-weight: 900; }
+      .coach ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
+      .coach li { margin-bottom: 4px; }
+      .report-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .howto { font-size: 12.5px; color: var(--ink-2); }
+      .howto b { color: var(--ink); }
+      .battle-note {
+        margin: 10px 0 0; padding: 10px 12px; border-radius: 10px;
+        background: var(--accent-soft); border: 1px solid var(--line);
+        font-size: 13px; font-weight: 700;
+      }
+      #designPanel.is-locked { opacity: .62; }
+      #designPanel.is-locked button, #designPanel.is-locked input { cursor: not-allowed; }
+
+      /* ---------- evolution audit ---------- */
+      .evo-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
+      .evo-card { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+      .evo-card.rejected { opacity: .45; }
+      .evo-card .evo-name { font-weight: 900; font-size: 15px; line-height: 1.35; }
+      .evo-card .evo-rate { font-size: 13px; color: var(--ink-2); }
+      .evo-card .evo-rate b { color: var(--ink); font-size: 17px; }
+      .evo-sec { font-size: 12.5px; line-height: 1.55; }
+      .evo-sec .evo-tag { display: inline-block; font-size: 10px; font-weight: 900; letter-spacing: .06em; padding: 1px 7px; border-radius: 99px; margin-right: 6px; vertical-align: 1px; }
+      .evo-tag.good { background: var(--accent-soft); color: var(--accent); }
+      .evo-tag.warn { background: #fef3c7; color: #92400e; }
+      @media (prefers-color-scheme: dark) { .evo-tag.warn { background: #3a2c10; color: #fcd34d; } }
+      .evo-diffs { margin: 0; padding-left: 17px; font-size: 12.5px; color: var(--ink-2); }
+      .evo-matchups { display: flex; flex-wrap: wrap; gap: 4px; }
+      .evo-mu { font-size: 10.5px; padding: 2px 7px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); }
+      .evo-mu.hot { border-color: var(--good); color: var(--good); font-weight: 700; }
+      .evo-mu.cold { border-color: var(--bad); color: var(--bad); font-weight: 700; }
+      .evo-card .evo-btns { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+      .evo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+      .evo-h { font-size: 13.5px; font-weight: 900; margin: 0 0 8px; }
+      .evo-tree { font-size: 13px; }
+      .evo-node { display: flex; gap: 10px; align-items: flex-start; }
+      .evo-node .evo-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-bright); margin-top: 4px; }
+      .evo-node.current .evo-dot { background: var(--enemy-bright); box-shadow: 0 0 0 3px var(--accent-soft); }
+      .evo-node .evo-gen { font-weight: 900; white-space: nowrap; }
+      .evo-node .evo-note { color: var(--ink-2); font-size: 12.5px; }
+      .evo-link { width: 12px; display: flex; justify-content: center; color: var(--ink-2); line-height: 1; padding: 1px 0 1px 0; margin-left: 0; }
+      .evo-empty { font-size: 12.5px; color: var(--ink-2); }
+      /* ---------- design code sharing ---------- */
+      .code-label { font-size: 11px; color: var(--ink-2); letter-spacing: .06em; font-weight: 700; display: block; margin: 14px 0 6px; }
+      .code-label:first-of-type { margin-top: 2px; }
+      .code-area {
+        width: 100%; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; line-height: 1.5;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+        color: var(--ink); word-break: break-all; resize: vertical; min-height: 64px;
+      }
+      .code-area:focus { outline: 2px solid var(--accent-bright); outline-offset: 1px; }
+      .code-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+      .code-feedback { font-size: 12.5px; margin-top: 8px; min-height: 1.2em; line-height: 1.5; }
+      .code-feedback.ok { color: var(--good); font-weight: 700; }
+      .code-feedback.err { color: var(--bad); font-weight: 700; }
+      .code-opp-list { margin-top: 14px; display: grid; gap: 8px; }
+      .code-opp-item { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 8px 10px; }
+      .code-opp-item .co-meta { flex: 1; min-width: 0; }
+      .code-opp-item .co-name { font-weight: 900; font-size: 13px; overflow-wrap: anywhere; }
+      .code-opp-item .co-sub { font-size: 11px; color: var(--ink-2); }
+      .code-opp-item .btn { min-height: 36px; padding: 6px 10px; font-size: 12.5px; }
+      /* ---------- guide / progress / achievements ---------- */
+      .guidebar { position: sticky; top: 8px; z-index: 30; display: flex; gap: 10px; align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+      @media (prefers-color-scheme: dark) { .guidebar { background: var(--accent); color: #131a16; } }
+      .guide-main { flex: 1; min-width: 0; font-weight: 700; font-size: 14.5px; line-height: 1.45; }
+      .guide-tag { display: inline-block; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; background: rgba(255,255,255,.18); border-radius: 99px; padding: 2px 9px; margin-right: 8px; vertical-align: 2px; }
+      @media (prefers-color-scheme: dark) { .guide-tag { background: rgba(0,0,0,.14); } }
+      .guidebar .btn { flex: none; background: var(--bg); color: var(--ink); border-color: transparent; }
+      .guide-highlight { outline: 3px solid var(--enemy-bright) !important; outline-offset: 3px; }
+      .achv-toast { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink); border-radius: 10px; padding: 9px 13px; font-weight: 900; font-size: 13.5px; margin-bottom: 10px; }
+      .progress-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 14px; }
+      .progress-head { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+      .progress-head #progressText { color: var(--ink); font-weight: 900; }
+      .progress-track { height: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin-top: 7px; }
+      .progress-track i { display: block; height: 100%; background: var(--accent-bright); width: 0%; transition: width .3s ease; }
+      .delta { font-size: 11px; font-weight: 700; margin-left: 2px; }
+      .delta.up { color: var(--good); }
+      .delta.down { color: var(--bad); }
+      .report-summary { font-size: 15px; font-weight: 900; line-height: 1.55; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; margin-bottom: 12px; }
+      .achv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; }
+      .achv { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 10px 12px; opacity: .55; }
+      .achv.unlocked { opacity: 1; border-color: var(--accent); }
+      .achv-mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); font-weight: 900; font-size: 13px; }
+      .achv.unlocked .achv-mark { background: var(--accent-bright); color: #131a16; border-color: var(--accent-bright); }
+      .achv-name { font-weight: 900; font-size: 13.5px; }
+      .achv-desc { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
+      .module.locked { opacity: .55; }
+      .module .mod-lock-note { color: var(--bad); font-weight: 700; }
+      [hidden] { display: none !important; }
+
+      /* ---------- online (Firebase ghost pool) ---------- */
+      .net-status { font-size: 13px; font-weight: 700; padding: 9px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 12px; line-height: 1.55; }
+      .net-status.ok { border-color: var(--accent); }
+      .net-status.err { border-color: var(--bad); }
+      .net-input {
+        width: 100%; font: inherit; font-weight: 700; font-size: 15px; color: var(--ink);
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-height: 44px;
+      }
+      .net-warn { font-size: 12px; color: var(--bad); font-weight: 700; margin: 4px 0 0; }
+      .net-id { font-size: 13px; margin-top: 8px; }
+      .net-id b { font-size: 15px; }
+      .net-list { display: grid; gap: 8px; margin-top: 10px; }
+      .net-item { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 8px 10px; }
+      .net-item .co-meta { flex: 1; min-width: 0; }
+      .net-item .co-name { font-weight: 900; font-size: 13px; overflow-wrap: anywhere; }
+      .net-item .co-sub { font-size: 11px; color: var(--ink-2); overflow-wrap: anywhere; }
+      .net-item .btn { min-height: 36px; padding: 6px 10px; font-size: 12.5px; flex: none; }
+      .rank-table { display: grid; gap: 6px; margin-top: 10px; }
+      .rank-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 7px 11px; font-size: 13px; }
+      .rank-row.me { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+      .rank-row .rk { font-weight: 900; font-size: 15px; text-align: center; }
+      .rank-row .r-name { font-weight: 900; overflow-wrap: anywhere; }
+      .rank-row .r-sub { font-size: 11px; color: var(--ink-2); }
+      .rank-row .r-score { font-weight: 700; text-align: right; }
+      .net-toggle-on { background: var(--accent-soft); border-color: var(--accent); }
+
+      /* ---------- screen switching / home / comfort ---------- */
+      .layout { display: block; }
+      .screen-hidden { display: none !important; }
+      .screen-nav { display: flex; gap: 6px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; margin-bottom: 14px; }
+      .screen-nav button { flex: 1 1 auto; min-width: 86px; appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-weight: 900; font-size: 14px; border-radius: 10px; padding: 9px 8px; min-height: 44px; cursor: pointer; }
+      .screen-nav button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      @media (prefers-color-scheme: dark) { .screen-nav button.active { background: var(--accent); color: #131a16; border-color: var(--accent); } }
+      .screen-nav button.attention { border-color: var(--enemy); box-shadow: inset 0 0 0 1px var(--enemy); color: var(--enemy); }
+      .screen-nav button:disabled { opacity: .45; cursor: not-allowed; }
+      .home-machine { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+      .home-machine .bot-avatar { width: 110px; height: 110px; }
+      .home-name { font-size: 24px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+      .home-meta { color: var(--ink-2); font-size: 13.5px; font-weight: 700; margin-top: 4px; }
+      .home-nav-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+      .home-nav-btn { appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); border-radius: 14px; padding: 18px 14px; font: inherit; cursor: pointer; text-align: left; min-height: 84px; }
+      .home-nav-btn b { display: block; font-size: 18px; font-weight: 900; }
+      .home-nav-btn span { display: block; font-size: 12px; color: var(--ink-2); margin-top: 4px; line-height: 1.45; }
+      .home-nav-btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .home-nav-btn.primary span { color: inherit; opacity: .8; }
+      @media (prefers-color-scheme: dark) { .home-nav-btn.primary { background: var(--accent); color: #131a16; border-color: var(--accent); } }
+      .home-nav-btn.attention { border-color: var(--enemy); box-shadow: inset 0 0 0 2px var(--enemy); background: #fff7ed; }
+      @media (prefers-color-scheme: dark) { .home-nav-btn.attention { background: #2a1a10; } }
+      .home-nav-btn:disabled { opacity: .45; cursor: not-allowed; }
+      .opp-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+      .opp-tabs button { appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-weight: 900; font-size: 13px; border-radius: 99px; padding: 7px 13px; min-height: 40px; cursor: pointer; }
+      .opp-tabs button.active { background: var(--enemy); border-color: var(--enemy); color: #fff; }
+      .opp-tabs button:disabled { opacity: .45; cursor: not-allowed; }
+      .opp-hint { font-size: 12.5px; color: var(--ink-2); background: var(--panel-2); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+      .opp-hint .btn { margin-top: 6px; }
+      .battle-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.14); padding: 8px 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); display: none; }
+      .battle-sticky.show { display: block; }
+      .battle-sticky-inner { max-width: 1180px; margin: 0 auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .battle-sticky .sim-result { flex: 1 1 180px; }
+      .speed-ctrl { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
+      .speed-ctrl button { appearance: none; border: 0; border-right: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-weight: 900; font-size: 13px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+      .speed-ctrl button:last-child { border-right: 0; }
+      .speed-ctrl button.active { background: var(--ink); color: var(--bg); }
+      @media (prefers-color-scheme: dark) { .speed-ctrl button.active { background: var(--accent); color: #131a16; } }
+      .speed-label { font-size: 11px; color: var(--ink-2); font-weight: 900; letter-spacing: .06em; }
+      body.battle-active { padding-bottom: 92px; }
+      .preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 6px; }
+      .preset-card { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 10px 12px; }
+      .preset-card .p-name { width: 100%; font: inherit; font-weight: 900; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 40px; }
+      .preset-card .p-sum { font-size: 11.5px; color: var(--ink-2); margin: 7px 0; line-height: 1.5; min-height: 2.6em; }
+      .preset-card .p-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+      .preset-card .p-btns .btn { min-height: 38px; padding: 6px 11px; font-size: 12.5px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="statusbar" role="status">
+        <div><span class="sb-label">戦績</span><span class="sb-value mono" id="recordLabel">0勝 0敗</span></div>
+        <div><span class="sb-label">ランク</span><span class="sb-value" id="rankLabel">ルーキー</span></div>
+        <div><span class="sb-label">世代</span><span class="sb-value mono" id="genLabel">第1世代</span></div>
+        <div><span class="sb-label">撃破した相手</span><span class="sb-value mono" id="clearLabel">0 / 8</span></div>
+        <div class="spacer"></div>
+        <button class="btn" id="resetAllBtn" type="button">最初からやり直す</button>
+      </div>
+
+      <div class="guidebar" id="guideBar">
+        <div class="guide-main"><span class="guide-tag">次にやること</span><span id="guideText">読み込み中…</span></div>
+        <button class="btn" id="guideBtn" type="button">そこへ移動</button>
+      </div>
+      <div class="achv-toast" id="achvToast" hidden></div>
+      <div class="progress-wrap screen-section" data-screen="home" aria-label="ラダー進捗">
+        <div class="progress-head"><span id="progressText">ラダー撃破 0 / 8</span><span id="nextOppText"></span><span style="flex:1"></span><span id="endlessBestText"></span></div>
+        <div class="progress-track"><i id="progressFill"></i></div>
+      </div>
+
+
+      <nav class="screen-nav" id="screenNav" aria-label="画面切替">
+        <button type="button" data-goto="home" class="active">ホーム</button>
+        <button type="button" data-goto="design">設計</button>
+        <button type="button" data-goto="battle">対戦</button>
+        <button type="button" data-goto="audit" id="navAuditBtn">監査</button>
+        <button type="button" data-goto="online">オンライン</button>
+        <button type="button" data-goto="records">記録</button>
+      </nav>
+
+      <section class="panel screen-section" data-screen="home" id="homePanel" aria-label="ホーム">
+        <h2><span class="sq"></span>AIバトラー</h2>
+        <p class="sub">AIマシンを設計して、自動バトルで戦わせるゲームです。まず「設計」か「対戦」へどうぞ。</p>
+        <div class="home-machine">
+          <div class="bot-avatar" id="homeAvatar"></div>
+          <div style="flex:1;min-width:200px;">
+            <div class="home-name" id="homeName">UNIT-01</div>
+            <div class="home-meta" id="homeMeta">—</div>
+            <div class="home-meta" id="homeNext">—</div>
+          </div>
+        </div>
+        <div class="home-nav-grid">
+          <button class="home-nav-btn primary" type="button" data-goto="design"><b>設計する</b><span>能力・戦術・モジュールを調整する</span></button>
+          <button class="home-nav-btn primary" type="button" data-goto="battle"><b>対戦する</b><span>相手を選んで事前検証 → バトル開始</span></button>
+          <button class="home-nav-btn" type="button" data-goto="audit" id="homeAuditBtn"><b>監査する</b><span id="homeAuditText">進化系統の採用／却下／巻き戻し</span></button>
+          <button class="home-nav-btn" type="button" data-goto="online"><b>オンライン</b><span>ゴースト対戦・フレンド・ランキング</span></button>
+          <button class="home-nav-btn" type="button" data-goto="records"><b>記録</b><span>実績・設計コード共有・遊び方</span></button>
+        </div>
+      </section>
+
+      <div class="layout">
+        <!-- ============ DESIGN ============ -->
+        <section class="panel screen-section" data-screen="design" id="designPanel" aria-label="マシン設計">
+          <h2><span class="sq"></span>マシン設計</h2>
+          <p class="sub">戦うのはAI同士。あなたの仕事は「設計」——能力の配分、戦術の癖、搭載モジュールで勝敗が決まります。</p>
+
+          <div class="bot-head">
+            <div class="bot-avatar" id="botAvatar"></div>
+            <div class="bot-name-wrap">
+              <label for="botName">マシン名</label>
+              <input id="botName" type="text" value="UNIT-01" maxlength="14" autocomplete="off" />
+              <div class="derived mono">
+                <span>HP <b id="dHp">-</b><span class="delta" id="dHpD"></span></span>
+                <span>攻撃間隔 <b id="dInt">-</b><span class="delta" id="dIntD"></span></span>
+                <span>会心率 <b id="dCrit">-</b><span class="delta" id="dCritD"></span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="swatches" id="swatches"><span class="sw-label">コアカラー</span></div>
+
+          <div class="budget-row">
+            <span class="b-label">能力ポイント</span>
+            <span class="mono budget-num" id="budgetNum">0 / 30</span>
+          </div>
+          <div id="statRows"></div>
+          <p class="howto" style="margin:10px 0 0;">ポイントの効き目：パワー＝与ダメージ、アーマー＝被ダメージ減、スピード＝攻撃間隔と回避、演算＝会心率とスキル速度、ボディ＝HP。設計を変えると、上の HP／攻撃間隔／会心率 の横に増減（▲緑＝改善／▼赤＝悪化）が出ます。</p>
+
+          <div class="tactic">
+            <div class="tactic-row">
+              <div class="t-head"><span>攻撃性</span><output class="mono" id="aggOut"></output></div>
+              <input type="range" id="aggRange" min="0" max="100" step="1" value="55" />
+              <small>高いほど与ダメージ増。ただし被ダメージも増える前のめりな癖。</small>
+            </div>
+            <div class="tactic-row">
+              <div class="t-head"><span>守備意識</span><output class="mono" id="defOut"></output></div>
+              <input type="range" id="defRange" min="0" max="100" step="1" value="40" />
+              <small>高いほど被ダメージ減＋回避増。代わりに火力が少し落ちる。</small>
+            </div>
+            <div class="tactic-row">
+              <div class="t-head"><span>スキル温存</span><output class="mono" id="holdOut"></output></div>
+              <input type="range" id="holdRange" min="0" max="100" step="1" value="30" />
+              <small>高いほど必殺スキルを「とどめ用」に残す。低いと溜まり次第すぐ撃つ。</small>
+            </div>
+          </div>
+
+          <h2 style="margin-top:18px;"><span class="sq"></span>搭載モジュール<span style="font-size:12px;color:var(--ink-2);font-weight:700;">（2つまで）</span></h2>
+          <div class="modules" id="moduleGrid"></div>
+
+          <div class="design-actions">
+            <button class="btn" id="presetBalanced" type="button">バランス型に戻す</button>
+            <button class="btn" id="randomBuild" type="button">ランダム設計</button>
+          </div>
+          <h2 style="margin-top:18px;"><span class="sq"></span>設計プリセット<span style="font-size:12px;color:var(--ink-2);font-weight:700;">（3つまで保存）</span></h2>
+          <p class="sub" style="margin-bottom:8px;">今の設計を名前つきで保存しておけます。別のビルドを試してから、ワンタップで戻せます。</p>
+          <div class="preset-grid" id="presetGrid"></div>
+
+        </section>
+
+        <!-- ============ RIGHT ============ -->
+        <div>
+          <section class="panel screen-section" data-screen="battle" id="oppPanel" aria-label="対戦相手">
+            <h2><span class="sq enemy"></span>対戦相手ラダー</h2>
+            <p class="sub">下から順に強くなります。勝つと能力ポイントの上限が増え、設計の幅が広がります。コードで読み込んだ相手もここに並び、同じ流れで戦えます。全8体撃破で「エンドレス」（階層連戦）が末尾に解放されます。</p>
+            <div class="opp-tabs" id="oppTabs" role="tablist" aria-label="相手の種類">
+              <button type="button" data-opp-tab="ladder" class="active">ラダー</button>
+              <button type="button" data-opp-tab="ghost">ゴースト・フレンド</button>
+              <button type="button" data-opp-tab="endless">エンドレス</button>
+              <button type="button" data-opp-tab="code">コード対戦</button>
+            </div>
+            <div class="opp-hint" id="oppHintGhost" hidden>ゴースト／フレンドの相手は「オンライン」画面で一覧を読み込むかランダムマッチすると、ここに並びます。フレンドの最新版で戦うのもオンライン画面から選べます。<br><button class="btn" type="button" data-goto="online">オンライン画面へ</button></div>
+            <div class="opp-hint" id="oppHintCode" hidden>コード対戦相手は「記録」画面の設計コード共有で読み込むと、ここに並びます。<br><button class="btn" type="button" data-goto="records">記録画面へ（コード共有）</button></div>
+            <div class="opp-hint" id="oppHintEndless" hidden>エンドレスは全8体撃破で解放されます。階層が上がるほど強い相手との連戦で、ベスト記録が残ります。</div>
+            <div class="opp-list" id="oppList"></div>
+          </section>
+
+          <section class="panel screen-section" data-screen="records" id="codePanel" aria-label="設計コード共有">
+            <h2><span class="sq"></span>設計コード共有</h2>
+            <p class="sub">今の設計（名前・能力配分・戦術・モジュール・世代と採用系統）を1本の文字列コードにできます。友達に渡せば相手として戦え、受け取ったコードは自分の設計として取り込むこともできます。これが将来のオンライン対戦のデータ形式になります。</p>
+
+            <span class="code-label">あなたの設計コード</span>
+            <textarea class="code-area mono" id="exportCode" readonly rows="3" aria-label="あなたの設計コード"></textarea>
+            <div class="code-actions">
+              <button class="btn btn-primary" id="copyCodeBtn" type="button">コードをコピー</button>
+              <span class="code-feedback" id="copyFeedback" aria-live="polite"></span>
+            </div>
+
+            <span class="code-label">コードを読み込む</span>
+            <textarea class="code-area mono" id="importCode" rows="3" placeholder="AIB1. で始まるコードをここに貼り付け" aria-label="読み込む設計コード"></textarea>
+            <div class="code-feedback" id="importFeedback" aria-live="polite"></div>
+            <div class="code-actions">
+              <button class="btn" id="importAsOpponentBtn" type="button">対戦相手として読み込む</button>
+              <button class="btn" id="importAsSelfBtn" type="button">自分の設計として読み込む（上書き）</button>
+            </div>
+
+            <span class="code-label">保存済みのコード対戦相手</span>
+            <div class="code-opp-list" id="codeOppList"></div>
+            <p class="howto" style="margin:10px 0 0;">コード対戦相手はこの端末に保存され、リロードしても残ります。相手を選んでアリーナで「事前検証 → バトル開始」すれば、通常の相手と同じ流れで戦えます。</p>
+          </section>
+
+          <section class="panel screen-section" data-screen="online" id="onlinePanel" aria-label="オンライン対戦">
+            <h2><span class="sq"></span>オンライン対戦（ゴースト＆フレンド）</h2>
+            <p class="sub">自分のAIを「ゴーストプール」に登録すると、他のプレイヤーのAIと非同期で戦えます。相手が今遊んでいなくても成立するゴースト対戦です。対戦は既存のコード対戦と同じ経路（事前検証→バトル→進化監査）で流れます。</p>
+
+            <div class="net-status" id="netStatus" role="status">オンライン機能の状態を確認しています…</div>
+
+            <span class="code-label">プレイヤー名（オンライン表示用）</span>
+            <input class="net-input" id="playerNameInput" type="text" maxlength="16" autocomplete="off" placeholder="例：カナザワ設計者" aria-label="プレイヤー名" />
+            <p class="net-warn">名前は他のプレイヤーに表示されます。本名は避けてください。</p>
+            <div class="net-id">あなたのプレイヤーID：<b class="mono" id="playerIdLabel">—</b> <button class="btn" id="copyPlayerIdBtn" type="button" style="min-height:36px;padding:6px 10px;font-size:12.5px;">IDをコピー</button></div>
+            <div class="code-actions">
+              <button class="btn btn-primary" id="savePlayerNameBtn" type="button">プレイヤー名を保存</button>
+              <span class="code-feedback" id="playerNameFeedback" aria-live="polite"></span>
+            </div>
+
+            <span class="code-label">自分のAIのオンライン登録</span>
+            <p class="howto" style="margin:0 0 6px;" id="publishStateText">登録状態を確認しています。</p>
+            <div class="code-actions" style="margin-top:0;">
+              <button class="btn btn-primary" id="publishBtn" type="button">プールに登録／更新する</button>
+              <button class="btn" id="optOutBtn" type="button">公開しない（オプトアウト）</button>
+              <span class="code-feedback" id="publishFeedback" aria-live="polite"></span>
+            </div>
+            <p class="howto" style="margin:8px 0 0;">登録されるのは設計データ（AIB1.コードと同じ内容）・プレイヤー名・世代・戦績サマリーだけです。「公開しない」にするとプールから削除され、他のプレイヤーの相手候補に出なくなります。</p>
+
+            <span class="code-label">ゴースト対戦（他人のAIと戦う）</span>
+            <div class="code-actions" style="margin-top:0;">
+              <button class="btn btn-primary" id="randomGhostBtn" type="button">ランダムゴーストマッチ（実力の近い相手）</button>
+              <button class="btn" id="fetchGhostsBtn" type="button">ゴースト一覧を読み込む</button>
+            </div>
+            <div class="net-list" id="ghostList"></div>
+
+            <span class="code-label">フレンド（ID／名前で検索して登録）</span>
+            <input class="net-input mono" id="friendSearchInput" type="text" maxlength="24" autocomplete="off" placeholder="プレイヤーID（AB-XXXXXX）または名前の一部" aria-label="フレンド検索" />
+            <div class="code-actions">
+              <button class="btn" id="friendSearchBtn" type="button">検索してフレンド登録</button>
+              <span class="code-feedback" id="friendFeedback" aria-live="polite"></span>
+            </div>
+            <div class="net-list" id="friendList"></div>
+            <p class="howto" style="margin:8px 0 0;">フレンドの設計は対戦のたびにプールの最新版を取得します。相手が設計を更新していれば、最新版と戦えます。</p>
+
+            <span class="code-label">オンラインランキング（プール登録者）</span>
+            <div class="code-actions" style="margin-top:0;">
+              <button class="btn" id="fetchRankingBtn" type="button">ランキングを読み込む</button>
+              <span class="code-feedback" id="rankingFeedback" aria-live="polite"></span>
+            </div>
+            <div class="rank-table" id="rankingList"></div>
+
+            <span class="code-label">防衛戦績（あなたのAIが挑戦を受けた記録）</span>
+            <p class="howto" style="margin:0;" id="defenseText">まだ記録がありません。プールに登録すると、他のプレイヤーがあなたのAIに挑戦した結果がここに表示されます。</p>
+            <p class="howto" style="margin:8px 0 0;">※防衛戦績は「挑戦した側のクライアントがプールへ記録する」簡易方式です。厳密なサーバー側の再検証は将来課題として残しています。</p>
+            <div class="code-actions">
+              <button class="btn" id="offlinePlayBtn" type="button">オフラインで遊ぶ（ラダーへ）</button>
+            </div>
+          </section>
+
+          <section class="panel screen-section" data-screen="battle" id="arenaPanel" aria-label="アリーナ">
+            <h2><span class="sq enemy"></span>アリーナ</h2>
+            <p class="sub">まず「事前検証」で同じ対戦を50回シミュレーションし、推定勝率を見てから本番へ。</p>
+            <div class="vs-row">
+              <div class="vs-card">
+                <div class="vs-name" id="vsPlayerName">UNIT-01</div>
+                <div class="vs-stats mono" id="vsPlayerStats"></div>
+              </div>
+              <div class="vs-mid">VS</div>
+              <div class="vs-card">
+                <div class="vs-name" id="vsEnemyName">-</div>
+                <div class="vs-stats mono" id="vsEnemyStats"></div>
+              </div>
+            </div>
+
+            <div class="hp-row">
+              <div class="hp-box">
+                <div class="hp-head"><span id="hpPName">あなた</span><span class="mono" id="hpPText"></span></div>
+                <div class="hp-bar" id="hpPBar"><i class="fill-p"></i></div>
+              </div>
+              <div class="hp-box">
+                <div class="hp-head"><span id="hpEName">相手</span><span class="mono" id="hpEText"></span></div>
+                <div class="hp-bar" id="hpEBar"><i class="fill-e"></i></div>
+              </div>
+            </div>
+
+            <div class="stage-wrap">
+              <canvas id="stage" width="880" height="500"></canvas>
+              <div class="stage-banner" id="stageBanner">
+                <div>
+                  <div class="b-big" id="bannerBig"></div>
+                  <div class="b-sub" id="bannerSub"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="arena-actions">
+              <button class="btn btn-big btn-primary" id="fightBtn" type="button">バトル開始</button>
+              <button class="btn" id="simBtn" type="button">事前検証 ×50</button>
+              <span class="sim-result mono" id="simResult"></span>
+            </div>
+            <p class="battle-note" id="battleLockNote" hidden>バトル中です。設計・対戦相手・進化の採用はロック中——変更はバトルが終わってからできます。</p>
+
+            <div class="log mono" id="battleLog" aria-live="polite"></div>
+          </section>
+
+          <section class="panel screen-section" data-screen="battle" id="reportPanel" hidden aria-label="分析レポート">
+            <h2><span class="sq"></span>分析レポート</h2>
+            <p class="sub" id="reportSub"></p>
+            <div class="report-summary" id="reportSummary"></div>
+            <div class="report-grid" id="reportGrid"></div>
+            <div class="coach">
+              <h3>コーチの所見</h3>
+              <ul id="coachList"></ul>
+            </div>
+            <div class="report-actions">
+              <button class="btn btn-primary" id="rematchBtn" type="button">同じ相手と再戦</button>
+              <button class="btn" id="nextOppBtn" type="button">次の相手へ</button>
+              <button class="btn" id="toDesignBtn" type="button">設計を見直す</button>
+            </div>
+          </section>
+
+          <section class="panel screen-section" data-screen="audit" id="evoPanel" aria-label="進化監査">
+            <h2><span class="sq"></span>進化監査 v2</h2>
+            <p class="sub">バトルが終わるたびに、あなたのマシンは少しずつ違う3つの系統へ自動進化します。各系統は全8相手×30回＝240回のシミュレーションで監査されます（現行設計と各系統で同じ乱数シードを使い、運の偏りではなく設計差で比べられます）。監査レポートを見て、採用する系統を1つ選んでください。採用しなければ今の設計のまま、巻き戻せば前世代に戻ります。</p>
+            <div id="evoPending"></div>
+            <div class="evo-actions">
+              <button class="btn" id="rollbackBtn" type="button">前世代へ巻き戻し</button>
+              <button class="btn" id="rejectAllEvoBtn" type="button">今回の進化をすべて却下（現行のまま）</button>
+            </div>
+            <h3 class="evo-h">進化の系統図・履歴</h3>
+            <div id="evoTree" class="evo-tree"></div>
+            <h3 class="evo-h" style="margin-top:16px;">集めた系統コレクション</h3>
+            <div id="evoCollection"></div>
+          </section>
+
+          <section class="panel screen-section" data-screen="records" id="achvPanel" aria-label="実績">
+            <h2><span class="sq"></span>実績<span style="font-size:12px;color:var(--ink-2);font-weight:700;" id="achvCount"></span></h2>
+            <p class="sub">遊び込むほど解除されます。解除するとガイドバーの下に通知が出ます。一部のモジュールは撃破数・進化の採用回数・エンドレス到達階層で解放されます。</p>
+            <div class="achv-grid" id="achvGrid"></div>
+          </section>
+
+          <section class="panel screen-section" data-screen="records" id="howtoPanel" aria-label="遊び方">
+            <p class="howto" style="margin:0;">
+              <b>遊び方：</b>①左でマシンを設計する → ②相手を選ぶ → ③事前検証で推定勝率を確認 → ④バトル開始（自動で戦います）→ ⑤レポートの所見を読んで設計を直し、再戦。
+              勝つと<b>能力ポイント上限 +3</b>、負けても<b> +1</b>（学習）増えます。全8体撃破が目標です。全撃破で<b>エンドレスモード</b>（階層が上がるほど強い相手との連戦・ベスト記録）が解放され、<b>実績</b>や撃破数に応じて新しいモジュールも解放されます。
+              バトル後は<b>進化監査 v2</b>に3系統の進化候補が出ます。進行状況（設計・戦績・世代・進化履歴）はこの端末に自動保存され、リロードしても続きから遊べます。
+              <b>設計コード共有：</b>「設計コード共有」パネルで今の設計をコード化して渡したり、受け取ったコードを対戦相手／自分の設計として読み込めます。壊れたコードや対応外バージョンは理由を表示して拒否されます。
+              <b>オンライン対戦：</b>「オンライン対戦」パネルでプレイヤー名を決めて自分のAIをゴーストプールに登録すると、他人のAIとのゴースト対戦（ランダムマッチ／一覧選択）、フレンド登録（ID・名前検索、一覧から最新版で再戦）、オンラインランキング、防衛戦績が使えます。接続できない環境では理由が表示され、オフライン機能だけでそのまま遊べます。
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="battle-sticky" id="battleSticky" aria-label="バトル操作">
+      <div class="battle-sticky-inner">
+        <span class="speed-label">速度</span>
+        <span class="speed-ctrl" id="speedCtrl">
+          <button type="button" data-speed="1" class="active">1倍</button>
+          <button type="button" data-speed="2">2倍</button>
+          <button type="button" data-speed="skip">結果までスキップ</button>
+        </span>
+        <span id="battleStickySlot" style="display:contents"></span>
+      </div>
+    </div>
+
+<script>
+"use strict";
+/* ================= DATA ================= */
+var STAT_DEFS = [
+  { key: "POW", label: "パワー",   sub: "与ダメ基礎 +1.7／pt",   min: 1, max: 14 },
+  { key: "ARM", label: "アーマー", sub: "被ダメを軽減（厚いほど効く）", min: 1, max: 14 },
+  { key: "SPD", label: "スピード", sub: "攻撃間隔 −0.075s・回避 +0.8%／pt", min: 1, max: 14 },
+  { key: "CPU", label: "演算",     sub: "会心 +1.2%・スキル速度UP／pt", min: 1, max: 14 },
+  { key: "VIT", label: "ボディ",   sub: "最大HP +14／pt",      min: 1, max: 14 }
+];
+var MODULE_DEFS = [
+  { id: "overclock", name: "オーバークロック", desc: "HPが30%を切ると与ダメージ+40%。土壇場で火力が跳ねる。", unlock: null },
+  { id: "reflect",   name: "反射シールド",     desc: "受けたダメージの15%を相手に跳ね返す。", unlock: null },
+  { id: "repair",    name: "ナノリペア",       desc: "3.5秒ごとに最大HPの2%を自動回復する。", unlock: null },
+  { id: "predict",   name: "予測演算",         desc: "回避率+12%。速い相手や手数の多い相手に効く。", unlock: null },
+  { id: "burst",     name: "バーストコア",     desc: "スキルの威力1.9倍。ただし溜まる速さは70%になる。", unlock: null },
+  { id: "learning",  name: "ラーニング",       desc: "戦闘が長引くほど与ダメージが増える（最大+40%）。長期戦向き。", unlock: null },
+  { id: "drain",     name: "ドレイン回路",     desc: "与えたダメージの10%を自分のHPとして吸収する。長期戦でじわじわ差がつく。", unlock: { type: "cleared", n: 3, label: "撃破数3で解放" } },
+  { id: "focus",     name: "フォーカス回路",   desc: "会心率+10%。会心は1.6倍ダメージ——演算（CPU）と合わせると化ける。", unlock: { type: "evo", n: 2, label: "進化の採用2回で解放" } },
+  { id: "aegis",     name: "イージス装甲",     desc: "受けるダメージを常に12%カットする。どの相手にも腐らない安定枠。", unlock: { type: "endless", n: 3, label: "エンドレス3階到達で解放" } }
+];
+var COLORS = ["#a3e635", "#22d3ee", "#fbbf24", "#f472b6", "#a78bfa", "#f8fafc"];
+
+var ENEMIES = [
+  { id: "scrap",    name: "SCRAP-01",   title: "廃工場の番人",   color: "#94a3b8",
+    stats: { POW: 4, ARM: 4, SPD: 4, CPU: 3, VIT: 6 }, tactics: { agg: 50, def: 40, hold: 20 }, modules: [],
+    intro: "旧式の作業用AI。動きは素直で、まず設計の基本を試す相手。" },
+  { id: "bolt",     name: "BOLT-KID",   title: "電光の挑戦者",   color: "#22d3ee",
+    stats: { POW: 5, ARM: 3, SPD: 10, CPU: 4, VIT: 5 }, tactics: { agg: 65, def: 30, hold: 10 }, modules: ["predict"],
+    intro: "スピード特化。手数と回避で翻弄してくる。命中と会心が鍵。" },
+  { id: "guard",    name: "WALL-9",     title: "鉄壁の門番",     color: "#fbbf24",
+    stats: { POW: 5, ARM: 10, SPD: 3, CPU: 4, VIT: 9 }, tactics: { agg: 35, def: 75, hold: 40 }, modules: ["reflect"],
+    intro: "装甲と反射シールドの塊。正面から削ると自分も削れる。長期戦の設計が必要。" },
+  { id: "striker",  name: "STRIKER-X",  title: "硝子の猛獣",     color: "#f472b6",
+    stats: { POW: 10, ARM: 3, SPD: 7, CPU: 6, VIT: 4 }, tactics: { agg: 90, def: 10, hold: 15 }, modules: ["overclock"],
+    intro: "超火力・低耐久のガラスキャノン。瀕死になるとオーバークロックでさらに暴れる。" },
+  { id: "neuron",   name: "NEURON-7",   title: "演算の魔術師",   color: "#a78bfa",
+    stats: { POW: 6, ARM: 5, SPD: 6, CPU: 11, VIT: 6 }, tactics: { agg: 55, def: 45, hold: 5 }, modules: ["burst"],
+    intro: "演算特化。必殺スキルを連発し、バーストコアで大ダメージを叩き込む。" },
+  { id: "viper",    name: "VIPER-Δ",    title: "学習する毒牙",   color: "#34d399",
+    stats: { POW: 7, ARM: 5, SPD: 10, CPU: 8, VIT: 6 }, tactics: { agg: 60, def: 55, hold: 35 }, modules: ["predict", "learning"],
+    intro: "回避と学習の複合型。長引くほど強くなり、攻撃はなかなか当たらない。" },
+  { id: "jugger",   name: "JUGGERNAUT", title: "移動要塞",       color: "#fb923c",
+    stats: { POW: 11, ARM: 8, SPD: 4, CPU: 5, VIT: 12 }, tactics: { agg: 70, def: 50, hold: 30 }, modules: ["repair", "reflect"],
+    intro: "高HP・高火力に自己回復と反射まで載せた要塞。短期決戦で押し切れるかが勝負。" },
+  { id: "apex",     name: "APEX-Ω",     title: "頂点の番人",     color: "#f8fafc",
+    stats: { POW: 10, ARM: 9, SPD: 9, CPU: 10, VIT: 10 }, tactics: { agg: 65, def: 60, hold: 45 }, modules: ["overclock", "learning"],
+    intro: "全能力が高水準の最終試験。弱点らしい弱点はない。設計の完成度が問われる。" }
+];
+
+/* ================= ACHIEVEMENTS ================= */
+var ACHV_DEFS = [
+  { id: "first_win",  name: "初勝利",         desc: "初めてバトルに勝つ" },
+  { id: "clear_half", name: "ラダー半分突破", desc: "対戦相手を4体撃破する" },
+  { id: "clear_all",  name: "ラダー制覇",     desc: "全8体を撃破する" },
+  { id: "first_evo",  name: "初めての進化",   desc: "進化系統を初めて採用する" },
+  { id: "evo10",      name: "進化の常連",     desc: "進化系統を累計10回採用する" },
+  { id: "gen10",      name: "第10世代到達",   desc: "マシンを第10世代まで進化させる" },
+  { id: "endless10",  name: "エンドレス10階", desc: "エンドレスで第10階層を突破する" },
+  { id: "code_win",   name: "コード対戦勝利", desc: "設計コードで読み込んだ相手に勝つ" },
+  { id: "sim90",      name: "読み切り勝利",   desc: "事前検証の推定勝率90%以上で、そのまま本番に勝つ" },
+  { id: "collector",  name: "系統コレクター", desc: "猛攻・重装・疾風演算の3系統をすべて採用する" }
+];
+
+/* ================= STATE ================= */
+var state = {
+  name: "UNIT-01",
+  color: COLORS[0],
+  stats: { POW: 6, ARM: 5, SPD: 6, CPU: 5, VIT: 8 },
+  tactics: { agg: 55, def: 40, hold: 30 },
+  modules: ["repair"],
+  budget: 30,
+  wins: 0, losses: 0,
+  cleared: {},           // enemyId -> true
+  selectedEnemy: "scrap",
+  playing: false,
+  generation: 1,
+  pendingEvo: null,      // { branches: [branch,...] } awaiting audit decision
+  evoHistory: [],        // [{ gen, name, note }]
+  snapshots: [],         // design snapshots for rollback (previous generations)
+  codeOpponents: [],     // [{ id, name, title, color, stats, tactics, modules, generation, intro }]
+  endlessFloor: 1,       // next endless floor to challenge (1 = start of a run)
+  endlessBest: 0,        // best endless floor cleared
+  evoAdoptTotal: 0,      // lifetime evolution adoptions (never decreases)
+  codeWinTotal: 0,       // lifetime wins vs code opponents
+  sim90Win: false,       // won a battle whose pre-check estimate was >= 90%
+  achv: {},              // achievementId -> true
+  evoCollection: {},     // archetypeId -> adopted count
+  lastSim: null,         // { enemyId, rate } of the latest pre-battle verification
+  /* ---- online (Phase 3 / 2.5-server, Firebase) ---- */
+  playerId: "",          // stable per-device public id "AB-XXXXXX"
+  playerName: "",        // public display name (empty = not set yet)
+  onlineOptOut: false,   // true = do not publish my machine to the ghost pool
+  poolSig: "",           // signature of last successful pool publish (write suppression)
+  friends: [],           // [playerId,...] — machines are always re-fetched fresh from the pool
+  currentScreen: "home", // active screen id (home/design/battle/audit/online/records)
+  presets: [null, null, null], // design presets [{name, snap}]
+  speedMode: "1",        // battle speed: "1" | "2" | "skip"
+  oppTab: "ladder",      // opponent category tab in the battle screen
+  friendRecords: {},     // playerId -> { w, l } my record vs that friend
+  onlineOpponents: []    // session-only ghost/friend opponents fetched from the pool (id prefix "net-")
+};
+var BASE_BUDGET = 30;
+
+/* ================= HELPERS ================= */
+function $(id) { return document.getElementById(id); }
+function escHtml(str) { return String(str == null ? "" : str).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function statSum(s) { return s.POW + s.ARM + s.SPD + s.CPU + s.VIT; }
+function moduleName(id) {
+  for (var i = 0; i < MODULE_DEFS.length; i++) if (MODULE_DEFS[i].id === id) return MODULE_DEFS[i].name;
+  return id;
+}
+function dominantStat(s) {
+  var best = "POW", bv = -1;
+  STAT_DEFS.forEach(function (d) { if (s[d.key] > bv) { bv = s[d.key]; best = d.key; } });
+  return best;
+}
+function cloneStats(s) { return { POW: s.POW, ARM: s.ARM, SPD: s.SPD, CPU: s.CPU, VIT: s.VIT }; }
+function cloneTactics(t) { return { agg: t.agg, def: t.def, hold: t.hold }; }
+function designSnapshot() {
+  return { name: state.name, color: state.color, stats: cloneStats(state.stats), tactics: cloneTactics(state.tactics), modules: state.modules.slice() };
+}
+function applySnapshot(snap) {
+  state.name = snap.name; state.color = snap.color;
+  state.stats = cloneStats(snap.stats); state.tactics = cloneTactics(snap.tactics);
+  state.modules = snap.modules.slice();
+}
+
+/* ================= PERSISTENCE ================= */
+var SAVE_KEY = "aibatora-save-v2";
+function saveProgress() {
+  try {
+    var data = {
+      v: 2, name: state.name, color: state.color,
+      stats: state.stats, tactics: state.tactics, modules: state.modules,
+      budget: state.budget, wins: state.wins, losses: state.losses,
+      cleared: state.cleared, selectedEnemy: state.selectedEnemy,
+      generation: state.generation, pendingEvo: state.pendingEvo,
+      evoHistory: state.evoHistory, snapshots: state.snapshots,
+      codeOpponents: state.codeOpponents,
+      endlessFloor: state.endlessFloor, endlessBest: state.endlessBest,
+      evoAdoptTotal: state.evoAdoptTotal, codeWinTotal: state.codeWinTotal,
+      sim90Win: state.sim90Win, achv: state.achv,
+      evoCollection: state.evoCollection, lastSim: state.lastSim,
+      playerId: state.playerId, playerName: state.playerName,
+      onlineOptOut: state.onlineOptOut, poolSig: state.poolSig,
+      friends: state.friends, friendRecords: state.friendRecords,
+      currentScreen: state.currentScreen, presets: state.presets,
+      speedMode: state.speedMode, oppTab: state.oppTab
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) { /* storage unavailable (private mode etc.) — game continues in-memory */ }
+}
+function validModules(list) {
+  if (!Array.isArray(list)) return null;
+  var out = [];
+  list.forEach(function (id) {
+    var ok = MODULE_DEFS.some(function (m) { return m.id === id; });
+    if (ok && out.indexOf(id) < 0) out.push(id);
+  });
+  return out.slice(0, 2);
+}
+function validStats(obj) {
+  if (!obj || typeof obj !== "object") return null;
+  var out = {};
+  for (var i = 0; i < STAT_DEFS.length; i++) {
+    var d = STAT_DEFS[i], v = parseInt(obj[d.key], 10);
+    if (isNaN(v)) return null;
+    out[d.key] = Math.max(d.min, Math.min(d.max, v));
+  }
+  return out;
+}
+function validTactics(obj) {
+  if (!obj || typeof obj !== "object") return null;
+  var out = {}, keys = ["agg", "def", "hold"];
+  for (var i = 0; i < keys.length; i++) {
+    var v = parseInt(obj[keys[i]], 10);
+    if (isNaN(v)) return null;
+    out[keys[i]] = Math.max(0, Math.min(100, v));
+  }
+  return out;
+}
+function validSnapshot(obj) {
+  if (!obj || typeof obj !== "object") return null;
+  var st = validStats(obj.stats), ta = validTactics(obj.tactics), mo = validModules(obj.modules);
+  if (!st || !ta || mo === null) return null;
+  return {
+    name: (typeof obj.name === "string" && obj.name.trim()) ? obj.name.slice(0, 14) : "UNIT-01",
+    color: COLORS.indexOf(obj.color) >= 0 ? obj.color : COLORS[0],
+    stats: st, tactics: ta, modules: mo
+  };
+}
+function loadProgress() {
+  var raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+  if (!raw) return false;
+  var d;
+  try { d = JSON.parse(raw); } catch (e) { return false; }
+  if (!d || typeof d !== "object") return false;
+  var snap = validSnapshot(d);
+  if (snap) applySnapshot(snap);
+  if (typeof d.budget === "number" && d.budget >= BASE_BUDGET && d.budget <= 999) state.budget = Math.floor(d.budget);
+  if (statSum(state.stats) > state.budget) state.budget = statSum(state.stats);
+  if (typeof d.wins === "number" && d.wins >= 0) state.wins = Math.floor(d.wins);
+  if (typeof d.losses === "number" && d.losses >= 0) state.losses = Math.floor(d.losses);
+  if (d.cleared && typeof d.cleared === "object") {
+    ENEMIES.forEach(function (e) { if (d.cleared[e.id]) state.cleared[e.id] = true; });
+  }
+  if (Array.isArray(d.codeOpponents)) {
+    var cops = [];
+    d.codeOpponents.forEach(function (c) {
+      if (!c || typeof c !== "object" || typeof c.id !== "string" || c.id.indexOf("code-") !== 0) return;
+      var cs = validSnapshot(c);
+      if (!cs) return;
+      cops.push({
+        id: c.id.slice(0, 60), name: cs.name, title: "コード対戦相手",
+        color: cs.color, stats: cs.stats, tactics: cs.tactics, modules: cs.modules,
+        generation: (typeof c.generation === "number" && c.generation >= 1 && c.generation <= 999) ? Math.floor(c.generation) : 1,
+        intro: "設計コードから読み込んだ相手（第" + ((typeof c.generation === "number" ? Math.floor(c.generation) : 1)) + "世代）。通常の相手と同じ流れで戦えます。"
+      });
+    });
+    state.codeOpponents = cops.slice(0, 20);
+  }
+  if (typeof d.selectedEnemy === "string" && (ENEMIES.some(function (e) { return e.id === d.selectedEnemy; }) || state.codeOpponents.some(function (e) { return e.id === d.selectedEnemy; }))) {
+    state.selectedEnemy = d.selectedEnemy;
+  }
+  // selected enemy must be unlocked; otherwise fall back to the frontier (code opponents are always unlocked)
+  var isCodeSel = state.codeOpponents.some(function (e) { return e.id === state.selectedEnemy; });
+  if (!isCodeSel) {
+    var selIdx = 0;
+    ENEMIES.forEach(function (e, i) { if (e.id === state.selectedEnemy) selIdx = i; });
+    var selUnlocked = selIdx === 0 || !!state.cleared[ENEMIES[selIdx - 1].id] || !!state.cleared[state.selectedEnemy];
+    if (!selUnlocked) {
+      for (var i = 0; i < ENEMIES.length; i++) {
+        if (!state.cleared[ENEMIES[i].id]) { state.selectedEnemy = ENEMIES[i].id; break; }
+      }
+    }
+  }
+  if (typeof d.generation === "number" && d.generation >= 1 && d.generation <= 999) state.generation = Math.floor(d.generation);
+  if (Array.isArray(d.evoHistory)) {
+    state.evoHistory = d.evoHistory.filter(function (h) {
+      return h && typeof h.gen === "number" && typeof h.name === "string";
+    }).map(function (h) { return { gen: h.gen, name: String(h.name).slice(0, 60), note: String(h.note || "").slice(0, 160) }; }).slice(-60);
+  }
+  if (Array.isArray(d.snapshots)) {
+    state.snapshots = d.snapshots.map(validSnapshot).filter(function (s) { return !!s; }).slice(-30);
+    if (state.generation !== state.snapshots.length + 1 && state.evoHistory.length === 0) {
+      // keep generation consistent with what we actually have
+      state.generation = Math.max(1, state.generation);
+    }
+  }
+  if (d.pendingEvo && Array.isArray(d.pendingEvo.branches)) {
+    var branches = [];
+    d.pendingEvo.branches.forEach(function (b) {
+      if (!b || typeof b !== "object") return;
+      var bs = validSnapshot(b);
+      if (!bs) return;
+      branches.push({
+        id: String(b.id || ("b" + branches.length)), name: String(b.name || "系統").slice(0, 40),
+        archetype: String(b.archetype || "").slice(0, 40),
+        stats: bs.stats, tactics: bs.tactics, modules: bs.modules,
+        diffs: Array.isArray(b.diffs) ? b.diffs.map(function (x) { return String(x).slice(0, 80); }).slice(0, 8) : [],
+        strength: String(b.strength || "").slice(0, 160),
+        quirk: String(b.quirk || "").slice(0, 160)
+      });
+    });
+    if (branches.length) state.pendingEvo = { branches: branches };
+  }
+  if (typeof d.endlessFloor === "number" && d.endlessFloor >= 1 && d.endlessFloor <= 9999) state.endlessFloor = Math.floor(d.endlessFloor);
+  if (typeof d.endlessBest === "number" && d.endlessBest >= 0 && d.endlessBest <= 9999) state.endlessBest = Math.floor(d.endlessBest);
+  if (typeof d.evoAdoptTotal === "number" && d.evoAdoptTotal >= 0) state.evoAdoptTotal = Math.floor(d.evoAdoptTotal);
+  else state.evoAdoptTotal = state.evoHistory.length;
+  if (typeof d.codeWinTotal === "number" && d.codeWinTotal >= 0) state.codeWinTotal = Math.floor(d.codeWinTotal);
+  if (d.sim90Win === true) state.sim90Win = true;
+  if (d.achv && typeof d.achv === "object") {
+    ACHV_DEFS.forEach(function (a) { if (d.achv[a.id]) state.achv[a.id] = true; });
+  }
+  if (d.evoCollection && typeof d.evoCollection === "object") {
+    EVO_ARCHETYPES.forEach(function (a) {
+      var v = parseInt(d.evoCollection[a.id], 10);
+      if (v > 0) state.evoCollection[a.id] = v;
+    });
+  }
+  if (!Object.keys(state.evoCollection).length && state.evoHistory.length) {
+    state.evoHistory.forEach(function (h) {
+      EVO_ARCHETYPES.forEach(function (a) {
+        if (h.name.indexOf(a.label) >= 0) state.evoCollection[a.id] = (state.evoCollection[a.id] || 0) + 1;
+      });
+    });
+  }
+  if (typeof d.playerId === "string" && /^AB-[A-Z0-9]{6}$/.test(d.playerId)) state.playerId = d.playerId;
+  if (typeof d.playerName === "string") state.playerName = sanitizePlayerName(d.playerName);
+  if (d.onlineOptOut === true) state.onlineOptOut = true;
+  if (typeof d.poolSig === "string") state.poolSig = d.poolSig.slice(0, 80);
+  if (Array.isArray(d.friends)) {
+    state.friends = d.friends.filter(function (x) { return typeof x === "string" && /^AB-[A-Z0-9]{6}$/.test(x); }).slice(0, 50);
+  }
+  if (d.friendRecords && typeof d.friendRecords === "object") {
+    Object.keys(d.friendRecords).forEach(function (k) {
+      var r = d.friendRecords[k];
+      if (/^AB-[A-Z0-9]{6}$/.test(k) && r && typeof r.w === "number" && typeof r.l === "number") {
+        state.friendRecords[k] = { w: Math.max(0, Math.floor(r.w)), l: Math.max(0, Math.floor(r.l)) };
+      }
+    });
+  }
+  if (d.lastSim && typeof d.lastSim === "object" && typeof d.lastSim.enemyId === "string" && typeof d.lastSim.rate === "number") {
+    state.lastSim = { enemyId: d.lastSim.enemyId, rate: d.lastSim.rate, fp: typeof d.lastSim.fp === "string" ? d.lastSim.fp : "" };
+  }
+  if (state.selectedEnemy === "endless" && Object.keys(state.cleared).length < ENEMIES.length) {
+    state.selectedEnemy = "scrap";
+    for (var ei = 0; ei < ENEMIES.length; ei++) {
+      if (!state.cleared[ENEMIES[ei].id]) { state.selectedEnemy = ENEMIES[ei].id; break; }
+    }
+  }
+  if (typeof state.selectedEnemy === "string" && state.selectedEnemy.indexOf("net-") === 0) {
+    // online opponents are session-only: fall back to the ladder frontier
+    state.selectedEnemy = "scrap";
+    for (var ni = 0; ni < ENEMIES.length; ni++) {
+      if (!state.cleared[ENEMIES[ni].id]) { state.selectedEnemy = ENEMIES[ni].id; break; }
+    }
+  }
+  if (typeof d.currentScreen === "string" && ["home", "design", "battle", "audit", "online", "records"].indexOf(d.currentScreen) >= 0) state.currentScreen = d.currentScreen;
+  if (Array.isArray(d.presets)) {
+    for (var pi = 0; pi < 3; pi++) {
+      var pr = d.presets[pi];
+      if (pr && typeof pr === "object") {
+        var psnap = validSnapshot(pr.snap || pr);
+        if (psnap) state.presets[pi] = { name: String(pr.name || ("プリセット" + (pi + 1))).slice(0, 20), snap: psnap };
+      }
+    }
+  }
+  if (d.speedMode === "1" || d.speedMode === "2" || d.speedMode === "skip") state.speedMode = d.speedMode;
+  if (["ladder", "ghost", "endless", "code"].indexOf(d.oppTab) >= 0) state.oppTab = d.oppTab;
+  return true;
+}
+function clearProgress() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+
+/* ================= DESIGN CODE (Phase 1) =================
+   Format: AIB<version>.<base64url(JSON)>.<checksum8>
+   JSON: { v, name, color, stats, tactics, modules, gen, budget, lineage:[names] }
+   This string is the data format the future online ghost battles will use. */
+var CODE_VERSION = 1;
+function codeChecksum(str) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return ("0000000" + (h >>> 0).toString(16)).slice(-8);
+}
+function b64urlEncodeUtf8(str) {
+  var b64 = btoa(unescape(encodeURIComponent(str)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecodeUtf8(s) {
+  var b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  return decodeURIComponent(escape(atob(b64)));
+}
+function generateDesignCode() {
+  var payload = {
+    v: CODE_VERSION,
+    name: state.name,
+    color: state.color,
+    stats: cloneStats(state.stats),
+    tactics: cloneTactics(state.tactics),
+    modules: state.modules.slice(),
+    gen: state.generation,
+    budget: state.budget,
+    lineage: state.evoHistory.map(function (h) { return { gen: h.gen, name: h.name }; })
+  };
+  var body = b64urlEncodeUtf8(JSON.stringify(payload));
+  return "AIB" + CODE_VERSION + "." + body + "." + codeChecksum(body);
+}
+function parseDesignCode(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return { ok: false, error: "コードが空です。AIB1. で始まるコードを貼り付けてください。" };
+  var code = raw.trim().replace(/\s+/g, "");
+  var m = code.match(/^AIB(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-fA-F]{8})$/);
+  if (!m) {
+    if (code.indexOf("AIB") !== 0) return { ok: false, error: "形式が違います。AIB1. で始まる設計コードではありません。" };
+    var vm = code.match(/^AIB(\d+)\./);
+    if (vm && parseInt(vm[1], 10) !== CODE_VERSION) return { ok: false, error: "対応外のバージョンです（AIB" + vm[1] + "）。このバージョンが読めるのは AIB" + CODE_VERSION + " のみです。" };
+    return { ok: false, error: "コードが壊れているようです（区切り・チェックサムの形が不正です）。コピー時に欠けていないか確認してください。" };
+  }
+  var ver = parseInt(m[1], 10);
+  if (ver !== CODE_VERSION) return { ok: false, error: "対応外のバージョンです（AIB" + ver + "）。このバージョンが読めるのは AIB" + CODE_VERSION + " のみです。" };
+  if (codeChecksum(m[2]) !== m[3].toLowerCase()) return { ok: false, error: "チェックサムが一致しません。コードが途中で書き換わったか、コピーが欠けています。" };
+  var json;
+  try { json = b64urlDecodeUtf8(m[2]); } catch (e) { return { ok: false, error: "コードのデコードに失敗しました。壊れたコードです。" }; }
+  var data;
+  try { data = JSON.parse(json); } catch (e) { return { ok: false, error: "コードの中身（JSON）を読み取れませんでした。壊れたコードです。" }; }
+  if (!data || typeof data !== "object") return { ok: false, error: "コードの中身が不正です。" };
+  if (data.v !== CODE_VERSION) return { ok: false, error: "対応外のバージョンです（v" + data.v + "）。" };
+  var snap = validSnapshot(data);
+  if (!snap) return { ok: false, error: "能力・戦術・モジュールの値が不正です（範囲外または欠けた項目があります）。" };
+  var gen = 1;
+  if (data.gen !== undefined) {
+    if (typeof data.gen !== "number" || data.gen < 1 || data.gen > 999) return { ok: false, error: "世代の値が不正です（1〜999）。" };
+    gen = Math.floor(data.gen);
+  }
+  var budget = BASE_BUDGET;
+  if (data.budget !== undefined) {
+    if (typeof data.budget !== "number" || data.budget < BASE_BUDGET || data.budget > 999) return { ok: false, error: "能力ポイント上限の値が不正です。" };
+    budget = Math.floor(data.budget);
+  }
+  var sum = statSum(snap.stats);
+  if (sum > budget) return { ok: false, error: "ポイント合計（" + sum + "）が上限（" + budget + "）を超えています。不正なコードです。" };
+  if (sum < 5) return { ok: false, error: "ポイント合計（" + sum + "）が少なすぎます。不正なコードです。" };
+  var lineage = [];
+  if (Array.isArray(data.lineage)) {
+    lineage = data.lineage.filter(function (h) { return h && typeof h.gen === "number" && typeof h.name === "string"; })
+      .map(function (h) { return { gen: Math.floor(h.gen), name: String(h.name).slice(0, 60), note: "設計コードから読み込み" }; }).slice(-60);
+  }
+  return { ok: true, snap: snap, generation: gen, budget: budget, lineage: lineage, sum: sum };
+}
+function isCodeEnemyId(id) { return state.codeOpponents.some(function (e) { return e.id === id; }); }
+function isOnlineEnemyId(id) { return typeof id === "string" && id.indexOf("net-") === 0; }
+function onlineEnemyById(id) {
+  for (var i = 0; i < state.onlineOpponents.length; i++) if (state.onlineOpponents[i].id === id) return state.onlineOpponents[i];
+  return null;
+}
+function refreshExportCode() {
+  var ta = $("exportCode");
+  if (ta) ta.value = generateDesignCode();
+}
+function setImportFeedback(msg, ok) {
+  var el = $("importFeedback");
+  el.textContent = msg || "";
+  el.className = "code-feedback" + (msg ? (ok ? " ok" : " err") : "");
+}
+
+/* ================= DERIVED ================= */
+function buildFighter(spec) {
+  var s = spec.stats;
+  var f = {
+    name: spec.name, color: spec.color,
+    stats: s, tactics: spec.tactics, modules: spec.modules.slice(),
+    maxHp: 50 + s.VIT * 14,
+    atkBase: 3 + s.POW * 1.7,
+    interval: Math.max(0.55, 1.5 - s.SPD * 0.075),
+    critCh: 0.04 + s.CPU * 0.012 + (spec.modules.indexOf("focus") >= 0 ? 0.10 : 0),
+    gaugeRate: (6 + s.CPU * 2.2) * (spec.modules.indexOf("burst") >= 0 ? 0.70 : 1),
+    dodgeBase: s.SPD * 0.008 + (spec.modules.indexOf("predict") >= 0 ? 0.12 : 0)
+  };
+  return f;
+}
+function playerSpec() {
+  return { name: state.name, color: state.color, stats: state.stats, tactics: state.tactics, modules: state.modules };
+}
+function enemySpec(e) {
+  return { name: e.name, color: e.color, stats: e.stats, tactics: e.tactics, modules: e.modules };
+}
+
+/* ================= SIMULATION =================
+   Pure, event-recording simulation. Used both for the animated
+   battle (playback of events) and the x50 quick verification. */
+function runSim(specA, specB, seed) {
+  var rng = mulberry32(seed);
+  var A = buildFighter(specA), B = buildFighter(specB);
+  function mk(f) {
+    return {
+      f: f, hp: f.maxHp, nextAtk: 0.4 + rng() * 0.5, gauge: 0, nextRepair: 3.5,
+      stats: { dealt: 0, taken: 0, skills: 0, crits: 0, dodges: 0, maxHit: 0, heals: 0, hits: 0, missesSuffered: 0 }
+    };
+  }
+  var a = mk(A), b = mk(B);
+  var events = [];
+  var t = 0, DT = 0.1, MAXT = 60;
+
+  function dmgCalc(att, def, elapsed, isSkill) {
+    var f = att.f, tf = def.f;
+    var out = f.atkBase * (isSkill ? 3.4 : 1);
+    if (isSkill) out += f.stats.CPU * 1.5;
+    out *= 0.85 + f.tactics.agg * 0.004;              // aggression
+    out *= 1 - f.tactics.def * 0.0015;               // own defense focus costs firepower
+    if (att.hp / f.maxHp < 0.30 && f.modules.indexOf("overclock") >= 0) out *= 1.4;
+    if (f.modules.indexOf("learning") >= 0) out *= 1 + Math.min(0.40, elapsed * 0.008);
+    if (isSkill && f.modules.indexOf("burst") >= 0) out *= 1.9;
+    out *= 0.85 + rng() * 0.3;                        // variance
+    var crit = rng() < f.critCh;
+    if (crit) out *= 1.6;
+    var taken = out * (100 / (100 + tf.stats.ARM * 7));
+    taken *= 0.92 + tf.tactics.agg * 0.003;           // aggressive defenders take more
+    taken *= 1 - tf.tactics.def * 0.0028;             // defensive stance takes less
+    if (tf.modules.indexOf("aegis") >= 0) taken *= 0.88; // aegis plating cuts all damage
+    return { dmg: taken, crit: crit };
+  }
+
+  function strike(att, def, sideAtt, sideDef, isSkill) {
+    // dodge check (skills always hit)
+    if (!isSkill) {
+      var dodgeCh = def.f.dodgeBase + def.f.tactics.def * 0.0007 + Math.max(0, (def.f.stats.SPD - att.f.stats.SPD)) * 0.012;
+      dodgeCh = Math.min(0.45, dodgeCh);
+      if (rng() < dodgeCh) {
+        def.stats.dodges++; att.stats.missesSuffered++;
+        events.push({ t: t, type: "miss", from: sideAtt, to: sideDef, hpA: a.hp, hpB: b.hp });
+        return;
+      }
+    }
+    var r = dmgCalc(att, def, t, isSkill);
+    var dmg = Math.max(1, Math.round(r.dmg));
+    def.hp -= dmg;
+    att.stats.dealt += dmg; def.stats.taken += dmg; att.stats.hits++;
+    if (isSkill) att.stats.skills++;
+    if (r.crit) att.stats.crits++;
+    if (dmg > att.stats.maxHit) att.stats.maxHit = dmg;
+    if (att.f.modules.indexOf("drain") >= 0 && att.hp > 0) {
+      var drHeal = Math.max(1, Math.round(dmg * 0.10));
+      att.hp = Math.min(att.f.maxHp, att.hp + drHeal);
+      att.stats.heals += drHeal;
+    }
+    events.push({ t: t, type: isSkill ? "skill" : (r.crit ? "crit" : "hit"), from: sideAtt, to: sideDef, dmg: dmg, hpA: a.hp, hpB: b.hp });
+    // reflect
+    if (def.hp > 0 && def.f.modules.indexOf("reflect") >= 0) {
+      var ref = Math.max(1, Math.round(dmg * 0.15));
+      att.hp -= ref;
+      def.stats.dealt += ref; att.stats.taken += ref;
+      events.push({ t: t + 0.01, type: "reflect", from: sideDef, to: sideAtt, dmg: ref, hpA: a.hp, hpB: b.hp });
+    }
+  }
+
+  function trySkill(att, def, sideAtt, sideDef) {
+    var hold = att.f.tactics.hold;
+    var foePct = (def.hp / def.f.maxHp) * 100;
+    var threshold = 88 - hold * 0.55; // hold 100 -> fire when foe <=33%; hold 0 -> almost immediately
+    if (foePct > threshold && att.hp / att.f.maxHp > 0.25 && t < MAXT - 6) return false;
+    strike(att, def, sideAtt, sideDef, true);
+    att.gauge = 0;
+    return true;
+  }
+
+  while (t < MAXT && a.hp > 0 && b.hp > 0) {
+    t += DT;
+    [ [a, b, "A", "B"], [b, a, "B", "A"] ].forEach(function (pair) {
+      var att = pair[0], def = pair[1];
+      if (att.hp <= 0 || def.hp <= 0) return;
+      att.gauge = Math.min(100, att.gauge + att.f.gaugeRate * DT);
+      if (att.gauge >= 100) { if (trySkill(att, def, pair[2], pair[3])) return; }
+      if (t >= att.nextAtk) {
+        att.nextAtk = t + att.f.interval * (0.9 + rng() * 0.2);
+        strike(att, def, pair[2], pair[3], false);
+      }
+      if (att.f.modules.indexOf("repair") >= 0 && t >= att.nextRepair) {
+        att.nextRepair = t + 3.5;
+        if (att.hp > 0 && att.hp < att.f.maxHp) {
+          var heal = Math.max(1, Math.round(att.f.maxHp * 0.02));
+          att.hp = Math.min(att.f.maxHp, att.hp + heal);
+          att.stats.heals += heal;
+          events.push({ t: t, type: "heal", from: pair[2], to: pair[2], dmg: heal, hpA: a.hp, hpB: b.hp });
+        }
+      }
+    });
+  }
+  var winner;
+  if (a.hp > 0 && b.hp <= 0) winner = "A";
+  else if (b.hp > 0 && a.hp <= 0) winner = "B";
+  else winner = (a.hp / A.maxHp) >= (b.hp / B.maxHp) ? "A" : "B";
+  events.push({ t: t, type: "end", winner: winner, hpA: Math.max(0, a.hp), hpB: Math.max(0, b.hp) });
+  return { events: events, winner: winner, duration: t, statsA: a.stats, statsB: b.stats, fighterA: A, fighterB: B, endHpA: Math.max(0, a.hp), endHpB: Math.max(0, b.hp) };
+}
+
+/* ================= BOT ART ================= */
+function botSVG(color, dom, size) {
+  var extra = "";
+  if (dom === "CPU") extra = '<line x1="50" y1="16" x2="50" y2="4" stroke="' + color + '" stroke-width="3"/><circle cx="50" cy="4" r="3.5" fill="' + color + '"/>';
+  if (dom === "POW") extra = '<rect x="6" y="40" width="14" height="20" rx="5" fill="' + color + '" opacity="0.75"/><rect x="80" y="40" width="14" height="20" rx="5" fill="' + color + '" opacity="0.75"/>';
+  if (dom === "ARM") extra = '<path d="M50 62 l16 -6 v12 c0 10 -7 15 -16 18 c-9 -3 -16 -8 -16 -18 v-12 z" fill="' + color + '" opacity="0.8"/>';
+  if (dom === "SPD") extra = '<path d="M14 78 l14 -6 l-4 10 z" fill="' + color + '" opacity="0.8"/><path d="M86 78 l-14 -6 l4 10 z" fill="' + color + '" opacity="0.8"/>';
+  if (dom === "VIT") extra = '<rect x="38" y="58" width="24" height="10" rx="4" fill="' + color + '" opacity="0.85"/>';
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-hidden="true">'
+    + extra
+    + '<rect x="30" y="14" width="40" height="26" rx="8" fill="#232b26"/>'
+    + '<rect x="36" y="22" width="28" height="9" rx="4.5" fill="' + color + '"/>'
+    + '<rect x="24" y="44" width="52" height="34" rx="9" fill="#2c352f"/>'
+    + '<rect x="24" y="44" width="52" height="34" rx="9" fill="none" stroke="' + color + '" stroke-width="2.5"/>'
+    + '<circle cx="50" cy="60" r="7" fill="' + color + '"/>'
+    + '<rect x="32" y="80" width="10" height="10" rx="3" fill="#232b26"/>'
+    + '<rect x="58" y="80" width="10" height="10" rx="3" fill="#232b26"/>'
+    + '</svg>';
+}
+
+/* ================= DESIGN UI ================= */
+var statRowEls = {};
+var prevDerived = { hp: null, int: null, crit: null };
+function showDelta(id, diff, lowerIsBetter, fmt) {
+  var el = $(id);
+  if (!el) return;
+  if (!diff) { el.textContent = ""; el.className = "delta"; return; }
+  var better = lowerIsBetter ? diff < 0 : diff > 0;
+  el.textContent = (diff > 0 ? "▲+" : "▼-") + fmt(Math.abs(diff));
+  el.className = "delta " + (better ? "up" : "down");
+}
+function moduleUnlocked(id) {
+  var def = null;
+  MODULE_DEFS.forEach(function (m) { if (m.id === id) def = m; });
+  if (!def || !def.unlock) return true;
+  if (def.unlock.type === "cleared") return clearedCount() >= def.unlock.n;
+  if (def.unlock.type === "evo") return state.evoAdoptTotal >= def.unlock.n;
+  if (def.unlock.type === "endless") return state.endlessBest >= def.unlock.n;
+  return true;
+}
+function renderDesign() {
+  // avatar + derived
+  var f = buildFighter(playerSpec());
+  $("botAvatar").innerHTML = botSVG(state.color, dominantStat(state.stats), 84);
+  $("dHp").textContent = f.maxHp;
+  $("dInt").textContent = f.interval.toFixed(2) + "s";
+  $("dCrit").textContent = Math.round(f.critCh * 100) + "%";
+  if (prevDerived.hp !== null) {
+    showDelta("dHpD", f.maxHp - prevDerived.hp, false, function (v) { return v; });
+    showDelta("dIntD", Math.round((f.interval - prevDerived.int) * 100) / 100, true, function (v) { return v.toFixed(2) + "s"; });
+    showDelta("dCritD", Math.round(f.critCh * 100) - prevDerived.crit, false, function (v) { return v + "%"; });
+  }
+  prevDerived = { hp: f.maxHp, int: f.interval, crit: Math.round(f.critCh * 100) };
+  $("botName").value = state.name;
+  // budget
+  var used = statSum(state.stats);
+  var bn = $("budgetNum");
+  bn.textContent = used + " / " + state.budget;
+  bn.classList.toggle("over", used > state.budget);
+  // stat rows
+  STAT_DEFS.forEach(function (d) {
+    var els = statRowEls[d.key];
+    if (!els) return;
+    els.bar.style.width = (state.stats[d.key] / d.max * 100) + "%";
+    els.val.textContent = state.stats[d.key];
+    els.minus.disabled = battleLock || state.stats[d.key] <= d.min;
+    els.plus.disabled = battleLock || state.stats[d.key] >= d.max || used >= state.budget;
+  });
+  // tactics outputs
+  $("aggOut").textContent = state.tactics.agg;
+  $("defOut").textContent = state.tactics.def;
+  $("holdOut").textContent = state.tactics.hold;
+  // modules
+  var grid = $("moduleGrid");
+  Array.prototype.forEach.call(grid.children, function (el) {
+    var mid = el.getAttribute("data-mod");
+    var equipped = state.modules.indexOf(mid) >= 0;
+    el.classList.toggle("selected", equipped);
+    var locked = !moduleUnlocked(mid);
+    el.classList.toggle("locked", locked && !equipped);
+    el.disabled = battleLock || (locked && !equipped);
+    var note = el.querySelector(".mod-lock-note");
+    if (note) {
+      var mdef = null;
+      MODULE_DEFS.forEach(function (m) { if (m.id === mid) mdef = m; });
+      note.textContent = (locked && mdef && mdef.unlock) ? "未解放：" + mdef.unlock.label + (equipped ? "（コード等で搭載中・外すことはできます）" : "") : "";
+    }
+  });
+  renderSwatches();
+  renderVS();
+}
+function renderSwatches() {
+  var wrap = $("swatches");
+  // remove old swatch buttons (keep label)
+  Array.prototype.slice.call(wrap.querySelectorAll(".swatch")).forEach(function (n) { n.remove(); });
+  COLORS.forEach(function (c) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "swatch" + (state.color === c ? " selected" : "");
+    b.disabled = battleLock;
+    b.style.background = c; b.setAttribute("aria-label", "コアカラー " + c);
+    b.addEventListener("click", function () { state.color = c; onDesignChanged(); });
+    wrap.appendChild(b);
+  });
+}
+function buildDesignUI() {
+  var rows = $("statRows");
+  STAT_DEFS.forEach(function (d) {
+    var row = document.createElement("div");
+    row.className = "stat-row";
+    row.innerHTML = '<div class="stat-name">' + d.label + '<small>' + d.sub + '</small></div>'
+      + '<button type="button" class="stat-btn" aria-label="' + d.label + 'を下げる">−</button>'
+      + '<div class="stat-bar"><i></i></div>'
+      + '<button type="button" class="stat-btn" aria-label="' + d.label + 'を上げる">＋</button>'
+      + '<div class="stat-val mono"></div>';
+    var btns = row.querySelectorAll(".stat-btn");
+    statRowEls[d.key] = { bar: row.querySelector(".stat-bar i"), val: row.querySelector(".stat-val"), minus: btns[0], plus: btns[1] };
+    btns[0].addEventListener("click", function () { if (state.stats[d.key] > d.min) { state.stats[d.key]--; onDesignChanged(); } });
+    btns[1].addEventListener("click", function () { if (state.stats[d.key] < d.max && statSum(state.stats) < state.budget) { state.stats[d.key]++; onDesignChanged(); } });
+    rows.appendChild(row);
+  });
+  var grid = $("moduleGrid");
+  MODULE_DEFS.forEach(function (m) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "module"; b.setAttribute("data-mod", m.id);
+    b.innerHTML = '<span class="mod-tag">MODULE</span><b>' + m.name + '</b><span>' + m.desc + '</span><span class="mod-lock-note"></span>';
+    b.addEventListener("click", function () {
+      if (!moduleUnlocked(m.id) && state.modules.indexOf(m.id) < 0) {
+        logLine("モジュール「" + m.name + "」は未解放です（" + (m.unlock ? m.unlock.label : "") + "）。", "l-sys");
+        return;
+      }
+      var i = state.modules.indexOf(m.id);
+      if (i >= 0) state.modules.splice(i, 1);
+      else { if (state.modules.length >= 2) state.modules.shift(); state.modules.push(m.id); }
+      onDesignChanged();
+    });
+    grid.appendChild(b);
+  });
+  $("botName").addEventListener("input", function () {
+    if (state.playing) return;
+    state.name = $("botName").value.trim() || "UNIT-01";
+    renderVS();
+    refreshExportCode();
+    saveProgress();
+  });
+  [["aggRange", "agg"], ["defRange", "def"], ["holdRange", "hold"]].forEach(function (pair) {
+    $(pair[0]).addEventListener("input", function () {
+      state.tactics[pair[1]] = parseInt($(pair[0]).value, 10);
+      onDesignChanged(false);
+    });
+  });
+  $("presetBalanced").addEventListener("click", function () {
+    state.stats = { POW: 6, ARM: 5, SPD: 6, CPU: 5, VIT: 8 };
+    state.tactics = { agg: 55, def: 40, hold: 30 };
+    syncTacticInputs(); onDesignChanged();
+  });
+  $("randomBuild").addEventListener("click", function () {
+    var s = { POW: 1, ARM: 1, SPD: 1, CPU: 1, VIT: 1 };
+    var keys = ["POW", "ARM", "SPD", "CPU", "VIT"];
+    var left = state.budget - 5;
+    var rng = mulberry32((Math.random() * 1e9) | 0);
+    while (left > 0) { var k = keys[(rng() * keys.length) | 0]; if (s[k] < 14) { s[k]++; left--; } }
+    state.stats = s;
+    state.tactics = { agg: 20 + ((rng() * 75) | 0), def: 20 + ((rng() * 75) | 0), hold: (rng() * 90) | 0 };
+    var mods = MODULE_DEFS.map(function (m) { return m.id; }).sort(function () { return rng() - 0.5; });
+    state.modules = mods.slice(0, 2);
+    syncTacticInputs(); onDesignChanged();
+  });
+}
+function syncTacticInputs() {
+  $("aggRange").value = state.tactics.agg;
+  $("defRange").value = state.tactics.def;
+  $("holdRange").value = state.tactics.hold;
+}
+/* ================= BATTLE LOCK =================
+   While a battle is playing, design / opponent / evolution controls are
+   locked with a visible notice instead of silently aborting the battle. */
+var battleLock = false;
+function setBattleLock(locked) {
+  battleLock = locked;
+  $("battleLockNote").hidden = !locked;
+  $("designPanel").classList.toggle("is-locked", locked);
+  var els = document.querySelectorAll("#designPanel button, #designPanel input, #oppList button, #evoPanel button, #resetAllBtn, #codePanel button, #codePanel textarea, #onlinePanel button, #onlinePanel input, #screenNav button, .home-nav-btn, #oppTabs button");
+  Array.prototype.forEach.call(els, function (el) { el.disabled = locked; });
+  if (!locked) { renderDesign(); renderOpponents(); renderEvo(); renderCodeOpponents(); refreshExportCode(); }
+}
+function guardBattle(actionLabel) {
+  if (!state.playing) return false;
+  logLine("バトル中は" + actionLabel + "できません。バトル終了までロック中です。", "l-sys");
+  return true;
+}
+function onDesignChanged(rerender) {
+  if (guardBattle("設計の変更")) { renderDesign(); return; }
+  renderDesign();
+  refreshExportCode();
+  $("simResult").textContent = "";
+  hideReport();
+  saveProgress();
+  publishMyMachine(false); // debounced + signature-suppressed pool sync (no-op when opted out / unnamed)
+}
+
+/* ================= OPPONENTS UI ================= */
+function renderCodeOpponents() {
+  var wrap = $("codeOppList");
+  if (!wrap) return;
+  if (!state.codeOpponents.length) {
+    wrap.innerHTML = '<p class="evo-empty" style="margin:0;">まだコード対戦相手はいません。コードを「対戦相手として読み込む」とここに保存されます。</p>';
+    return;
+  }
+  wrap.innerHTML = "";
+  state.codeOpponents.forEach(function (e) {
+    var item = document.createElement("div");
+    item.className = "code-opp-item";
+    item.innerHTML = '<span class="opp-face" style="width:40px;height:40px;flex:none;background:var(--stage);border-radius:9px;display:grid;place-items:center;overflow:hidden;">' + botSVG(e.color, dominantStat(e.stats), 34) + '</span>'
+      + '<span class="co-meta"><span class="co-name">' + escHtml(e.name) + '（第' + e.generation + '世代）</span><br><span class="co-sub">合計 ' + statSum(e.stats) + 'pt ／ ' + (e.modules.length ? e.modules.map(moduleName).join("・") : "モジュールなし") + '</span></span>';
+    var selBtn = document.createElement("button");
+    selBtn.type = "button"; selBtn.className = "btn"; selBtn.textContent = state.selectedEnemy === e.id ? "選択中" : "相手に選ぶ";
+    selBtn.disabled = battleLock || state.selectedEnemy === e.id;
+    selBtn.addEventListener("click", function () {
+      if (guardBattle("対戦相手の変更")) return;
+      state.selectedEnemy = e.id; renderOpponents(); renderCodeOpponents(); renderVS();
+      $("simResult").textContent = ""; hideReport(); saveProgress();
+    });
+    var delBtn = document.createElement("button");
+    delBtn.type = "button"; delBtn.className = "btn"; delBtn.textContent = "削除";
+    delBtn.disabled = battleLock;
+    delBtn.addEventListener("click", function () {
+      if (guardBattle("コード対戦相手の削除")) return;
+      state.codeOpponents = state.codeOpponents.filter(function (x) { return x.id !== e.id; });
+      if (state.selectedEnemy === e.id) state.selectedEnemy = "scrap";
+      renderOpponents(); renderCodeOpponents(); renderVS(); saveProgress();
+      logLine("コード対戦相手「" + e.name + "」を削除しました。", "l-sys");
+    });
+    item.appendChild(selBtn); item.appendChild(delBtn);
+    wrap.appendChild(item);
+  });
+}
+function renderOpponents() {
+  var list = $("oppList");
+  list.innerHTML = "";
+  ENEMIES.forEach(function (e, idx) {
+    var unlocked = idx === 0 || !!state.cleared[ENEMIES[idx - 1].id] || !!state.cleared[e.id];
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "opp" + (state.selectedEnemy === e.id ? " selected" : "") + (unlocked ? "" : " locked");
+    b.setAttribute("data-cat", "ladder");
+    b.disabled = !unlocked || battleLock;
+    var stateHtml = state.cleared[e.id] ? '<span class="opp-state win">撃破済</span>'
+      : (unlocked ? '<span class="opp-state next">挑戦可</span>' : '<span class="opp-state">未開放</span>');
+    b.innerHTML = '<span class="opp-face">' + botSVG(e.color, dominantStat(e.stats), 40) + '</span>'
+      + '<span class="opp-meta"><span class="opp-name">' + (idx + 1) + ". " + escHtml(e.name) + '｜' + escHtml(e.title) + '</span>'
+      + '<span class="opp-desc" style="display:block">' + (unlocked ? escHtml(e.intro) : "前の相手を倒すと開放されます。") + '</span></span>'
+      + stateHtml;
+    b.addEventListener("click", function () {
+      if (guardBattle("対戦相手の変更")) return;
+      state.selectedEnemy = e.id;
+      renderOpponents(); renderVS();
+      $("simResult").textContent = ""; hideReport();
+      saveProgress();
+    });
+    list.appendChild(b);
+  });
+  (function () {
+    var unlockedE = clearedCount() >= ENEMIES.length;
+    var ee = endlessEnemy();
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "opp" + (state.selectedEnemy === "endless" ? " selected" : "") + (unlockedE ? "" : " locked");
+    b.setAttribute("data-cat", "endless");
+    b.disabled = !unlockedE || battleLock;
+    var stHtml = unlockedE
+      ? '<span class="opp-state next">ベスト ' + state.endlessBest + ' 階</span>'
+      : '<span class="opp-state">未開放</span>';
+    b.innerHTML = '<span class="opp-face">' + botSVG(ee.color, dominantStat(ee.stats), 40) + '</span>'
+      + '<span class="opp-meta"><span class="opp-name">∞. ENDLESS｜エンドレス第' + state.endlessFloor + '階層</span>'
+      + '<span class="opp-desc" style="display:block">' + (unlockedE ? escHtml(ee.intro) : "全8体撃破で解放されます。階層が上がるほど強い相手との連戦モードです。") + '</span></span>'
+      + stHtml;
+    b.addEventListener("click", function () {
+      if (guardBattle("対戦相手の変更")) return;
+      state.selectedEnemy = "endless";
+      renderOpponents(); renderVS();
+      $("simResult").textContent = ""; hideReport();
+      saveProgress();
+    });
+    list.appendChild(b);
+  })();
+  state.codeOpponents.forEach(function (e) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "opp" + (state.selectedEnemy === e.id ? " selected" : "");
+    b.setAttribute("data-cat", "code");
+    b.disabled = battleLock;
+    b.innerHTML = '<span class="opp-face">' + botSVG(e.color, dominantStat(e.stats), 40) + '</span>'
+      + '<span class="opp-meta"><span class="opp-name">C. ' + escHtml(e.name) + '｜コード対戦相手・第' + e.generation + '世代</span>'
+      + '<span class="opp-desc" style="display:block">' + escHtml(e.intro) + '</span></span>'
+      + '<span class="opp-state next">挑戦可</span>';
+    b.addEventListener("click", function () {
+      if (guardBattle("対戦相手の変更")) return;
+      state.selectedEnemy = e.id;
+      renderOpponents(); renderCodeOpponents(); renderVS();
+      $("simResult").textContent = ""; hideReport();
+      saveProgress();
+    });
+    list.appendChild(b);
+  });
+  state.onlineOpponents.forEach(function (e) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "opp" + (state.selectedEnemy === e.id ? " selected" : "");
+    b.setAttribute("data-cat", "ghost");
+    b.disabled = battleLock;
+    b.innerHTML = '<span class="opp-face">' + botSVG(e.color, dominantStat(e.stats), 40) + '</span>'
+      + '<span class="opp-meta"><span class="opp-name">ON. ' + escHtml(e.name) + '｜オンライン対戦相手・第' + e.generation + '世代</span>'
+      + '<span class="opp-desc" style="display:block">' + escHtml(e.intro) + '</span></span>'
+      + '<span class="opp-state next">挑戦可</span>';
+    b.addEventListener("click", function () {
+      if (guardBattle("対戦相手の変更")) return;
+      state.selectedEnemy = e.id;
+      renderOpponents(); renderVS();
+      $("simResult").textContent = ""; hideReport();
+      saveProgress();
+    });
+    list.appendChild(b);
+  });
+  renderCodeOpponents();
+  applyOppTab();
+}
+function endlessEnemy() {
+  var floor = state.endlessFloor;
+  var rng = mulberry32(777000 + floor * 131);
+  var keys = ["POW", "ARM", "SPD", "CPU", "VIT"];
+  var stats = { POW: 7, ARM: 7, SPD: 7, CPU: 7, VIT: 7 };
+  var pts = 13 + floor * 3, guardN = 0;
+  while (pts > 0 && guardN++ < 500) { stats[keys[(rng() * keys.length) | 0]]++; pts--; }
+  var modPool = MODULE_DEFS.map(function (m) { return m.id; });
+  var mods = [modPool[(rng() * modPool.length) | 0]];
+  if (floor >= 3) {
+    var m2 = modPool[(rng() * modPool.length) | 0];
+    if (m2 !== mods[0]) mods.push(m2);
+  }
+  var cols = ["#f87171", "#38bdf8", "#facc15", "#c084fc", "#4ade80", "#f8fafc"];
+  return {
+    id: "endless", name: "ENDLESS-" + floor + "F", title: "エンドレス第" + floor + "階層",
+    color: cols[floor % cols.length], stats: stats,
+    tactics: { agg: Math.min(90, 50 + floor * 2), def: Math.min(85, 40 + floor * 2), hold: Math.min(80, 25 + floor * 2) },
+    modules: mods,
+    intro: "階層が上がるほど強くなる連戦モード。第" + floor + "階層——勝てば次の階層へ、負ければ第1階層から再スタート（ベスト記録 " + state.endlessBest + " 階は残ります）。ラダー撃破数には数えません。"
+  };
+}
+function allOpponents() { return ENEMIES.concat(state.codeOpponents).concat(state.onlineOpponents); }
+function currentEnemy() {
+  if (state.selectedEnemy === "endless" && clearedCount() >= ENEMIES.length) return endlessEnemy();
+  for (var i = 0; i < ENEMIES.length; i++) if (ENEMIES[i].id === state.selectedEnemy) return ENEMIES[i];
+  for (var j = 0; j < state.codeOpponents.length; j++) if (state.codeOpponents[j].id === state.selectedEnemy) return state.codeOpponents[j];
+  var oe = onlineEnemyById(state.selectedEnemy);
+  if (oe) return oe;
+  return ENEMIES[0];
+}
+function statsLine(spec) {
+  var s = spec.stats, f = buildFighter(spec);
+  return "POW" + s.POW + " ARM" + s.ARM + " SPD" + s.SPD + " CPU" + s.CPU + " VIT" + s.VIT
+    + "<br>HP <b>" + f.maxHp + "</b> / 間隔 <b>" + f.interval.toFixed(2) + "s</b> / 会心 <b>" + Math.round(f.critCh * 100) + "%</b>"
+    + (spec.modules.length ? "<br>モジュール：" + spec.modules.map(moduleName).join("・") : "<br>モジュール：なし");
+}
+function renderVS() {
+  var e = currentEnemy();
+  $("vsPlayerName").textContent = state.name;
+  $("vsPlayerStats").innerHTML = statsLine(playerSpec());
+  $("vsEnemyName").textContent = e.name + "｜" + e.title;
+  $("vsEnemyStats").innerHTML = statsLine(enemySpec(e));
+  $("hpPName").textContent = state.name;
+  $("hpEName").textContent = e.name;
+  var pf = buildFighter(playerSpec()), ef = buildFighter(enemySpec(e));
+  setHp("P", pf.maxHp, pf.maxHp); setHp("E", ef.maxHp, ef.maxHp);
+}
+function setHp(side, hp, max) {
+  var pct = Math.max(0, Math.min(100, hp / max * 100));
+  var bar = $(side === "P" ? "hpPBar" : "hpEBar");
+  bar.querySelector("i").style.width = pct + "%";
+  bar.classList.toggle("low", pct <= 30);
+  $(side === "P" ? "hpPText" : "hpEText").textContent = Math.max(0, Math.round(hp)) + " / " + max;
+}
+
+/* ================= STATUS ================= */
+function rankName() {
+  var c = Object.keys(state.cleared).length;
+  if (c >= 8) return "チャンピオン";
+  if (c >= 6) return "ゴールド設計者";
+  if (c >= 4) return "シルバー設計者";
+  if (c >= 2) return "ブロンズ設計者";
+  return "ルーキー設計者";
+}
+function clearedCount() { return Object.keys(state.cleared).length; }
+function renderStatus() {
+  renderHome();
+  $("recordLabel").textContent = state.wins + "勝 " + state.losses + "敗";
+  $("rankLabel").textContent = rankName();
+  $("genLabel").textContent = "第" + state.generation + "世代";
+  $("clearLabel").textContent = clearedCount() + " / " + ENEMIES.length;
+  renderGuide();
+}
+var guideTargetId = "simBtn";
+function nextUncleared() {
+  for (var i = 0; i < ENEMIES.length; i++) if (!state.cleared[ENEMIES[i].id]) return ENEMIES[i];
+  return null;
+}
+function renderGuide() {
+  var gText = $("guideText");
+  if (!gText) return;
+  var text, target;
+  if (state.playing) {
+    text = "バトル中！ 終わるまで見守ろう。終わると分析レポートと進化候補が出ます。";
+    target = "stage";
+  } else if (state.pendingEvo && state.pendingEvo.branches.length) {
+    text = "進化監査で系統を1つ選ぼう（採用しなくてもOK。迷ったら総合勝率が高い系統が無難です）。";
+    target = "evoPanel";
+  } else if (state.wins + state.losses === 0) {
+    text = "まずは相手を選んで「事前検証 ×50」を押そう。推定勝率を見てから「バトル開始」です。";
+    target = "simBtn";
+  } else if (clearedCount() >= ENEMIES.length) {
+    if (state.selectedEnemy === "endless") {
+      text = "エンドレス第" + state.endlessFloor + "階層に挑戦中。ベスト記録 " + state.endlessBest + " 階の更新を目指そう。";
+      target = "fightBtn";
+    } else {
+      text = "全8体撃破！ エンドレスモード解放——対戦相手の末尾から選んで、階層記録の更新に挑戦しよう。";
+      target = "oppList";
+    }
+  } else {
+    var nx = nextUncleared();
+    if (state.selectedEnemy === nx.id) {
+      text = "次は " + nx.name + "（" + nx.title + "）に挑戦。事前検証で勝率を確認してからバトル開始。";
+      target = "simBtn";
+    } else if (state.selectedEnemy === "endless") {
+      text = "エンドレス挑戦中。ラダーは " + nx.name + " が次の相手です。";
+      target = "oppList";
+    } else {
+      text = "次の未撃破相手は " + nx.name + "（" + nx.title + "）。相手一覧から選んで挑戦しよう。";
+      target = "oppList";
+    }
+  }
+  gText.textContent = text;
+  guideTargetId = target;
+  var c = clearedCount();
+  $("progressFill").style.width = (c / ENEMIES.length * 100) + "%";
+  $("progressText").textContent = "ラダー撃破 " + c + " / " + ENEMIES.length;
+  var nx2 = nextUncleared();
+  $("nextOppText").textContent = nx2 ? "次の相手：" + nx2.name + "｜" + nx2.title : "ラダー制覇！";
+  $("endlessBestText").textContent = c >= ENEMIES.length
+    ? "エンドレス：現在 第" + state.endlessFloor + "階層／ベスト " + state.endlessBest + " 階"
+    : "エンドレスは全8体撃破で解放";
+}
+
+/* ================= BATTLE PLAYBACK ================= */
+var cv = $("stage"), ctx = cv.getContext("2d");
+var play = null; // { result, startAt, idx, floaters, beams, lungeA, lungeB, shakeUntil, finished }
+var SPEED = 1.7;
+function effectiveSpeed() { return state.speedMode === "2" ? SPEED * 2 : SPEED; }
+
+function logLine(text, cls) {
+  var log = $("battleLog");
+  var d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = text;
+  log.appendChild(d);
+  while (log.children.length > 80) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+function evText(ev, res) {
+  var an = res.fighterA.name, bn = res.fighterB.name;
+  var from = ev.from === "A" ? an : bn, to = ev.to === "A" ? an : bn;
+  switch (ev.type) {
+    case "hit": return from + " の攻撃 → " + to + " に " + ev.dmg + " ダメージ";
+    case "crit": return from + " の会心の一撃！ → " + to + " に " + ev.dmg + " ダメージ";
+    case "skill": return from + " の必殺スキル発動！ → " + to + " に " + ev.dmg + " ダメージ";
+    case "miss": return from + " の攻撃 → " + to + " は回避した";
+    case "reflect": return to + " は反射シールドで " + ev.dmg + " を跳ね返した";
+    case "heal": return from + " のナノリペア → HP " + ev.dmg + " 回復";
+  }
+  return "";
+}
+function evClass(type) {
+  if (type === "skill") return "l-skill";
+  if (type === "crit") return "l-crit";
+  if (type === "heal") return "l-heal";
+  return "";
+}
+
+function startBattle() {
+  if (state.playing) return;
+  var e = currentEnemy();
+  var seed = (Math.random() * 1e9) | 0;
+  var res = runSim(playerSpec(), enemySpec(e), seed);
+  play = {
+    res: res, t: 0, idx: 0, floaters: [], beams: [],
+    lungeA: 0, lungeB: 0, flashA: 0, flashB: 0, shakeUntil: 0, finished: false, lastTs: null
+  };
+  state.playing = true;
+  $("fightBtn").disabled = true;
+  $("simBtn").disabled = true;
+  setBattleLock(true);
+  $("stageBanner").classList.remove("show");
+  $("battleLog").innerHTML = "";
+  setHp("P", res.fighterA.maxHp, res.fighterA.maxHp);
+  setHp("E", res.fighterB.maxHp, res.fighterB.maxHp);
+  hideReport();
+  logLine("バトル開始：" + state.name + " vs " + e.name + "（" + e.title + "）", "l-sys");
+  if (state.speedMode === "skip") {
+    logLine("速度設定「結果までスキップ」：演出とログを飛ばして結果を表示します。", "l-sys");
+    setHp("P", res.endHpA, res.fighterA.maxHp);
+    setHp("E", res.endHpB, res.fighterB.maxHp);
+    finishBattle();
+    return;
+  }
+  requestAnimationFrame(frame);
+}
+function stopBattle(silent) {
+  play = null;
+  state.playing = false;
+  $("fightBtn").disabled = false;
+  $("simBtn").disabled = false;
+  if (battleLock) setBattleLock(false);
+  if (!silent) renderVS();
+  drawIdle();
+}
+function finishBattle() {
+  var res = play.res, e = currentEnemy();
+  play.finished = true;
+  state.playing = false;
+  $("fightBtn").disabled = false;
+  $("simBtn").disabled = false;
+  var won = res.winner === "A";
+  var isCodeBattle = isCodeEnemyId(e.id);
+  var isOnlineBattle = !!onlineEnemyById(e.id);
+  var isEndlessBattle = e.id === "endless";
+  if (won) {
+    state.wins++;
+    if (state.lastSim && state.lastSim.rate >= 90 && state.lastSim.enemyId === e.id && state.lastSim.fp === JSON.stringify([state.stats, state.tactics, state.modules])) state.sim90Win = true;
+    if (isEndlessBattle) {
+      var clearedFloor = state.endlessFloor;
+      if (clearedFloor > state.endlessBest) state.endlessBest = clearedFloor;
+      state.budget += 1;
+      logLine("エンドレス第" + clearedFloor + "階層を突破！ ベスト記録 " + state.endlessBest + " 階。次は第" + (clearedFloor + 1) + "階層です。能力ポイント上限 +1（現在 " + state.budget + "）。ラダー撃破数には数えません。", "l-sys");
+    } else if (isCodeBattle) {
+      state.budget += 1; state.codeWinTotal++;
+      logLine("コード対戦に勝利：能力ポイント上限 +1（現在 " + state.budget + "）。ラダーの撃破数には数えません。", "l-sys");
+    } else if (isOnlineBattle) {
+      state.budget += 1;
+      logLine("オンライン対戦に勝利：能力ポイント上限 +1（現在 " + state.budget + "）。ラダーの撃破数には数えません。", "l-sys");
+    } else {
+      var firstClear = !state.cleared[e.id];
+      state.cleared[e.id] = true;
+      if (firstClear) { state.budget += 3; logLine("初撃破ボーナス：能力ポイント上限 +3（現在 " + state.budget + "）", "l-sys"); }
+      else { state.budget += 1; logLine("勝利ボーナス：能力ポイント上限 +1（現在 " + state.budget + "）", "l-sys"); }
+    }
+  } else {
+    state.losses++;
+    state.budget += 1;
+    if (isEndlessBattle) {
+      logLine("エンドレス第" + state.endlessFloor + "階層で敗北。連戦は第1階層から再スタートです（ベスト記録 " + state.endlessBest + " 階は残ります）。学習データで能力ポイント上限 +1（現在 " + state.budget + "）", "l-sys");
+      state.endlessFloor = 1;
+    } else {
+      logLine("敗北…でも学習データを取得：能力ポイント上限 +1（現在 " + state.budget + "）", "l-sys");
+    }
+  }
+  if (isOnlineBattle && e.ownerId) {
+    var fr = state.friendRecords[e.ownerId] || { w: 0, l: 0 };
+    if (won) fr.w++; else fr.l++;
+    state.friendRecords[e.ownerId] = fr;
+    recordDefenseResult(e.ownerId, !won); // defender "won" the defense if the challenger lost
+    logLine("オンライン対戦の結果を記録しました（対 " + (e.ownerName || "相手") + " 通算 " + fr.w + "勝 " + fr.l + "敗）。相手の防衛戦績にも簡易記録されます。", "l-sys");
+    publishMyMachine(false); // keep my pool summary (wins/losses) current
+  }
+  $("bannerBig").textContent = won ? "WIN" : "LOSE";
+  $("bannerSub").textContent = won
+    ? (e.name + " を撃破！ 残りHP " + Math.round(res.endHpA) + " で勝利")
+    : (e.name + " の残りHP " + Math.round(res.endHpB) + "。レポートで敗因を確認しよう");
+  $("stageBanner").classList.add("show");
+  logLine(won ? "勝利！ " + state.name + " の勝ち" : "敗北… " + e.name + " の勝ち", "l-sys");
+  state.pendingEvo = null; // replaced by this battle's evolution below
+  evoBaseline = null;
+  setBattleLock(false);
+  renderStatus(); renderOpponents(); renderDesign();
+  setHp("P", res.endHpA, res.fighterA.maxHp);
+  setHp("E", res.endHpB, res.fighterB.maxHp);
+  showReport(res, won);
+  generateEvolution(res, won);
+  if (won && isEndlessBattle) {
+    state.endlessFloor++;
+    renderOpponents(); renderVS(); renderStatus();
+  }
+  checkAchievements(false);
+  saveProgress();
+  renderEvo();
+  logLine("進化監査 v2：3つの進化系統が生成されました。監査画面へ移動します。", "l-sys");
+  if (state.pendingEvo && state.pendingEvo.branches && state.pendingEvo.branches.length) {
+    setTimeout(function () { showScreen("audit"); }, 1300);
+  }
+}
+
+function frame(ts) {
+  if (!play) return;
+  if (play.lastTs == null) play.lastTs = ts;
+  var dt = Math.min(0.05, (ts - play.lastTs) / 1000);
+  play.lastTs = ts;
+  if (!play.finished) {
+    play.t += dt * effectiveSpeed();
+    var res = play.res;
+    while (play.idx < res.events.length && res.events[play.idx].t <= play.t) {
+      var ev = res.events[play.idx++];
+      setHp("P", Math.max(0, ev.hpA), res.fighterA.maxHp);
+      setHp("E", Math.max(0, ev.hpB), res.fighterB.maxHp);
+      applyEventVisual(ev);
+      if (ev.type !== "end") logLine(evText(ev, res), evClass(ev.type));
+      if (ev.type === "end") { draw(); finishBattle(); return; }
+    }
+  }
+  draw();
+  if (play && !play.finished) requestAnimationFrame(frame);
+}
+function botScale() {
+  // Bots are drawn ~175 units tall; scale them so the head + antenna always
+  // fit below the name labels even on narrow (short) canvases.
+  return Math.max(0.45, Math.min(1, cv.height / 350));
+}
+function applyEventVisual(ev) {
+  var W = cv.width, H = cv.height;
+  var ax = W * 0.30, bx = W * 0.70, gy = H * 0.86, s = botScale();
+  var beamY = gy - 95 * s, floatY = gy - 185 * s;
+  if (ev.type === "hit" || ev.type === "crit" || ev.type === "skill") {
+    var fromX = ev.from === "A" ? ax : bx, toX = ev.to === "A" ? ax : bx;
+    play.beams.push({ x1: fromX, x2: toX, y: beamY, life: ev.type === "skill" ? 0.28 : 0.14, big: ev.type === "skill" });
+    play.floaters.push({ x: toX, y: floatY, text: "-" + ev.dmg, color: ev.type === "skill" ? "#fde68a" : (ev.type === "crit" ? "#fda4af" : "#ffffff"), life: 0.9, big: ev.type !== "hit" });
+    if (ev.from === "A") play.lungeA = 1; else play.lungeB = 1;
+    if (ev.to === "A") play.flashA = 1; else play.flashB = 1;
+    if (ev.type === "skill") play.shakeUntil = performance.now() + 220;
+  } else if (ev.type === "miss") {
+    play.floaters.push({ x: ev.to === "A" ? ax : bx, y: floatY, text: "MISS", color: "#9db3a4", life: 0.8, big: false });
+    if (ev.from === "A") play.lungeA = 1; else play.lungeB = 1;
+  } else if (ev.type === "reflect") {
+    play.floaters.push({ x: ev.to === "A" ? ax : bx, y: floatY + 22 * s, text: "-" + ev.dmg + " 反射", color: "#fdba74", life: 0.9, big: false });
+  } else if (ev.type === "heal") {
+    play.floaters.push({ x: ev.from === "A" ? ax : bx, y: floatY, text: "+" + ev.dmg, color: "#86efac", life: 0.9, big: false });
+  }
+}
+
+/* ================= CANVAS DRAW ================= */
+function drawBot(x, gy, color, dom, flip, lunge, flash, dead, tNow, isPlayer) {
+  var bob = Math.sin(tNow * 2.2 + (isPlayer ? 0 : 2)) * 4;
+  var lx = lunge * (flip ? -26 : 26);
+  ctx.save();
+  ctx.translate(x + lx, gy + bob);
+  var bs = botScale();
+  ctx.scale(bs, bs);
+  if (dead) { ctx.globalAlpha = 0.35; ctx.rotate(flip ? -0.12 : 0.12); ctx.translate(0, 10); }
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath(); ctx.ellipse(0, 6 - bob, 52, 10, 0, 0, Math.PI * 2); ctx.fill();
+  // legs / base
+  ctx.fillStyle = "#232b26";
+  ctx.fillRect(-30, -26, 16, 24); ctx.fillRect(14, -26, 16, 24);
+  if (dom === "SPD") { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(flip ? 34 : -34, -60); ctx.lineTo(flip ? 58 : -58, -46); ctx.lineTo(flip ? 34 : -34, -38); ctx.fill(); }
+  // body
+  ctx.fillStyle = "#2c352f";
+  roundRect(-42, -104, 84, 80, 12); ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 3; roundRect(-42, -104, 84, 80, 12); ctx.stroke();
+  if (dom === "POW") { ctx.fillStyle = color; ctx.globalAlpha = 0.75; roundRect(flip ? -62 : 44, -100, 18, 34, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if (dom === "ARM") { ctx.fillStyle = color; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.moveTo(0, -52); ctx.lineTo(18, -60); ctx.lineTo(18, -44); ctx.quadraticCurveTo(18, -30, 0, -24); ctx.quadraticCurveTo(-18, -30, -18, -44); ctx.lineTo(-18, -60); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+  // core
+  ctx.fillStyle = flash > 0.4 ? "#ffffff" : color;
+  ctx.beginPath(); ctx.arc(0, -66, 10, 0, Math.PI * 2); ctx.fill();
+  // head
+  ctx.fillStyle = "#232b26";
+  roundRect(-32, -148, 64, 40, 10); ctx.fill();
+  ctx.fillStyle = flash > 0.4 ? "#ffffff" : color;
+  roundRect(-22, -134, 44, 12, 6); ctx.fill();
+  if (dom === "CPU") {
+    ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, -148); ctx.lineTo(0, -166); ctx.stroke();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, -169, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function draw() {
+  var W = cv.width, H = cv.height;
+  var tNow = performance.now() / 1000;
+  ctx.save();
+  if (play && performance.now() < play.shakeUntil) ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 5);
+  // stage bg
+  ctx.fillStyle = "#101613"; ctx.fillRect(-10, -10, W + 20, H + 20);
+  ctx.fillStyle = "#161e19"; ctx.fillRect(0, H * 0.66, W, H * 0.34);
+  ctx.strokeStyle = "rgba(163,230,53,0.13)"; ctx.lineWidth = 1;
+  for (var gx = 0; gx <= W; gx += 55) { ctx.beginPath(); ctx.moveTo(gx, H * 0.66); ctx.lineTo(gx - 30, H); ctx.stroke(); }
+  for (var gy2 = H * 0.66; gy2 <= H; gy2 += 26) { ctx.beginPath(); ctx.moveTo(0, gy2); ctx.lineTo(W, gy2); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(163,230,53,0.35)";
+  ctx.beginPath(); ctx.moveTo(0, H * 0.66); ctx.lineTo(W, H * 0.66); ctx.stroke();
+  // center marker
+  ctx.fillStyle = "rgba(233,242,231,0.16)";
+  ctx.beginPath(); ctx.arc(W / 2, H * 0.40, Math.max(18, 34 * botScale()), 0, Math.PI * 2); ctx.strokeStyle = "rgba(233,242,231,0.25)"; ctx.stroke();
+
+  var e = currentEnemy();
+  var pDom = dominantStat(state.stats), eDom = dominantStat(e.stats);
+  var deadA = false, deadB = false, lungeA = 0, lungeB = 0, flashA = 0, flashB = 0;
+  if (play) {
+    lungeA = play.lungeA; lungeB = play.lungeB; flashA = play.flashA; flashB = play.flashB;
+    play.lungeA = Math.max(0, play.lungeA - 0.09);
+    play.lungeB = Math.max(0, play.lungeB - 0.09);
+    play.flashA = Math.max(0, play.flashA - 0.12);
+    play.flashB = Math.max(0, play.flashB - 0.12);
+    if (play.finished) { if (play.res.winner === "A") deadB = true; else deadA = true; }
+  }
+  var groundY = H * 0.86;
+  // beams (behind floaters, above bots)
+  drawBot(W * 0.30, groundY, state.color, pDom, false, lungeA, flashA, deadA, tNow, true);
+  drawBot(W * 0.70, groundY, e.color, eDom, true, lungeB, flashB, deadB, tNow, false);
+  if (play) {
+    play.beams = play.beams.filter(function (bm) { return bm.life > 0; });
+    play.beams.forEach(function (bm) {
+      bm.life -= 0.03;
+      ctx.strokeStyle = bm.big ? "rgba(253,230,138,0.95)" : "rgba(255,255,255,0.75)";
+      ctx.lineWidth = bm.big ? 7 : 3;
+      ctx.beginPath(); ctx.moveTo(bm.x1, bm.y); ctx.lineTo(bm.x2, bm.y); ctx.stroke();
+    });
+    play.floaters = play.floaters.filter(function (fl) { return fl.life > 0; });
+    play.floaters.forEach(function (fl) {
+      fl.life -= 0.016; fl.y -= 0.7;
+      ctx.globalAlpha = Math.max(0, Math.min(1, fl.life * 1.6));
+      ctx.fillStyle = fl.color;
+      var fs = Math.max(13, (fl.big ? 30 : 21) * botScale());
+      ctx.font = "700 " + fs + "px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(fl.text, fl.x, Math.max(44, fl.y));
+      ctx.globalAlpha = 1;
+    });
+  }
+  // names (fixed near the top; bots are scaled to stay clear of this band)
+  ctx.fillStyle = "rgba(233,242,231,0.9)";
+  var nameSize = Math.max(13, Math.min(17, W * 0.045));
+  ctx.font = "700 " + nameSize + "px 'Zen Kaku Gothic New', sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(state.name, W * 0.30, 26);
+  ctx.fillText(e.name, W * 0.70, 26);
+  ctx.restore();
+}
+function drawIdle() { if (!play) draw(); }
+setInterval(function () { if (!play) draw(); }, 120);
+
+/* ================= QUICK SIM ================= */
+var QUICK_SIM_TRIALS = 50;
+$("simBtn").addEventListener("click", function () {
+  var e = currentEnemy();
+  var wins = 0, remainSum = 0, N = QUICK_SIM_TRIALS;
+  for (var i = 0; i < N; i++) {
+    var r = runSim(playerSpec(), enemySpec(e), (Math.random() * 1e9) | 0);
+    if (r.winner === "A") { wins++; remainSum += r.endHpA / r.fighterA.maxHp; }
+  }
+  var rate = Math.round(wins / N * 100);
+  var avgRemain = wins ? Math.round(remainSum / wins * 100) : 0;
+  $("simResult").innerHTML = "推定勝率 <b>" + rate + "%</b>（" + wins + "/" + N + "勝" + (wins ? "・勝利時 平均残HP " + avgRemain + "%" : "") + "）";
+  logLine("事前検証×" + N + "：" + e.name + " に対して推定勝率 " + rate + "%", "l-sys");
+  state.lastSim = { enemyId: e.id, rate: rate, fp: JSON.stringify([state.stats, state.tactics, state.modules]) };
+  saveProgress();
+});
+
+/* ================= REPORT ================= */
+function coachComments(res, won) {
+  var e = currentEnemy();
+  var ps = state.stats, es = e.stats;
+  var out = [];
+  var sA = res.statsA, sB = res.statsB;
+  if (!won) {
+    if (es.SPD - ps.SPD >= 3) out.push("相手の方が手数が多かった（SPD差 " + (es.SPD - ps.SPD) + "）。SPDを上げるか、「予測演算」で回避を底上げすると展開が変わります。");
+    if (es.ARM - ps.POW >= 3 && sA.dealt < res.fighterB.maxHp * 0.6) out.push("相手の装甲を割れていません。POWを厚くするか、スキル（演算）の頻度で押す設計が有効です。");
+    if (sA.skills === 0) out.push("必殺スキルが一度も発動しませんでした。「スキル温存」を下げるか、演算（CPU）を上げて溜まる速さを上げましょう。");
+    if (sB.dodges >= 5) out.push("相手に " + sB.dodges + " 回回避されました。演算（CPU）を上げると会心で押し切れる場面が増えます。");
+    if (res.duration < 9 && es.POW - ps.ARM >= 3) out.push("短時間で溶かされました。アーマーとボディ（HP）にポイントを寄せて、まず「死なない設計」に寄せるのが先です。");
+    if (sB.heals > 60) out.push("相手の自己回復で " + sB.heals + " 回復されました。長期戦は不利——火力を上げて短期決戦に寄せましょう。");
+    if (out.length === 0) out.push("大きな弱点は見当たりませんでした。あと一歩です。余ったポイントで一番低い能力を底上げするか、戦術スライダーを少し攻撃側へ振ってみましょう。");
+  } else {
+    out.push("勝利。残りHPは " + Math.round(res.endHpA / res.fighterA.maxHp * 100) + "% でした。" + (res.endHpA / res.fighterA.maxHp > 0.5 ? "余裕のある勝ち方です。この設計のまま次へ進めます。" : "際どい勝ち方です。次の相手の前に耐久か回復を少し足すと安定します。"));
+    if (sA.skills >= 2) out.push("スキルが " + sA.skills + " 回決まりました。演算寄りの設計が機能しています。");
+    if (sA.dodges >= 4) out.push("相手の攻撃を " + sA.dodges + " 回回避。スピード／守備意識の設計が効いています。");
+    var idx = ENEMIES.indexOf(e);
+    if (isCodeEnemyId(e.id)) {
+      out.push("コード対戦相手への勝利です。相手の設計コードと見比べて、自分の設計のどこが効いたか確認してみましょう。設計コード共有から同じ相手に再戦もできます。");
+    } else if (isOnlineEnemyId(e.id)) {
+      out.push("オンライン対戦（ゴースト／フレンド）への勝利です。相手が設計を更新したら、フレンド一覧やゴースト一覧から最新版を取り直して再戦できます。");
+    } else if (idx + 1 < ENEMIES.length) {
+      var nx = ENEMIES[idx + 1];
+      out.push("次の相手 " + nx.name + "（" + nx.title + "）： " + nx.intro);
+    } else {
+      out.push("全8体撃破、おめでとうございます。あとは各相手を「残りHP何%で勝てるか」の詰め将棋として遊べます。");
+    }
+  }
+  return out.slice(0, 3);
+}
+function reportSummary(res, won) {
+  var sA = res.statsA, sB = res.statsB;
+  if (won) {
+    if (sB.heals > 60 && res.duration > 25) return "長期戦を制した勝ち。相手の回復を上回る火力を最後まで維持できたのが勝因です。";
+    if (sA.skills >= 2) return "スキルで押し切った勝ち。必殺スキルが " + sA.skills + " 回決まり、流れを渡しませんでした。";
+    if (sA.dodges >= 4) return "回避で勝った一戦。相手の攻撃を " + sA.dodges + " 回かわし、被ダメージを抑え切りました。";
+    if (res.endHpA / res.fighterA.maxHp >= 0.5) return "攻守で上回った完勝。相手の攻撃を受け切れる固さと、削り切る火力のバランスが勝因です。";
+    return "接戦を制した勝ち。最後の一押しで押し切れたのは、火力と耐久の配分が噛み合ったからです。";
+  }
+  if (sA.skills === 0) return "スキルが一度も撃てず、火力不足のまま押し切られた敗戦。演算（CPU）を上げるか、「スキル温存」を下げてみましょう。";
+  if (res.duration < 9) return "序盤に一気に削られた敗戦。耐久（ボディ／アーマー）が足りず、設計が機能する前に終わってしまいました。";
+  if (sB.dodges >= 5) return "攻撃が当たらなかった敗戦。相手に " + sB.dodges + " 回回避され、与ダメージが伸びませんでした。";
+  if (sB.heals > 60) return "削り切れなかった敗戦。相手の自己回復 " + sB.heals + " を上回る火力が足りませんでした。";
+  return "あと一歩の敗戦。相手の残りHPは " + Math.round(res.endHpB) + " でした——火力か耐久を少し足せば届きます。";
+}
+function showReport(res, won) {
+  var e = currentEnemy();
+  $("reportPanel").hidden = false;
+  $("reportSub").textContent = (won ? "勝利" : "敗北") + " — " + state.name + " vs " + e.name + "／戦闘時間 " + res.duration.toFixed(1) + " 秒";
+  $("reportSummary").textContent = reportSummary(res, won);
+  var rows = [
+    ["与ダメージ", res.statsA.dealt, "相手 " + res.statsB.dealt],
+    ["被ダメージ", res.statsA.taken, "相手 " + res.statsB.taken],
+    ["スキル発動", res.statsA.skills + " 回", "相手 " + res.statsB.skills + " 回"],
+    ["会心", res.statsA.crits + " 回", "相手 " + res.statsB.crits + " 回"],
+    ["回避", res.statsA.dodges + " 回", "相手 " + res.statsB.dodges + " 回"],
+    ["最大の一撃", res.statsA.maxHit, "相手 " + res.statsB.maxHit]
+  ];
+  $("reportGrid").innerHTML = rows.map(function (r) {
+    return '<div class="metric"><div class="m-label">' + r[0] + '</div><div class="m-value mono">' + r[1] + '</div><div class="m-vs mono">' + r[2] + '</div></div>';
+  }).join("");
+  $("coachList").innerHTML = coachComments(res, won).map(function (c) { return "<li>" + escHtml(c) + "</li>"; }).join("");
+  var idx = ENEMIES.indexOf(e);
+  $("nextOppBtn").style.display = (won && !isCodeEnemyId(e.id) && idx >= 0 && idx + 1 < ENEMIES.length) ? "" : "none";
+  /* report stays in the battle screen; the audit auto-switch follows */
+}
+function hideReport() { $("reportPanel").hidden = true; }
+
+/* ================= EVOLUTION AUDIT v2 =================
+   After every battle the machine auto-evolves into 3 branches.
+   Each branch is audited (simulated vs every opponent) and the player
+   adopts one, rejects branches, or rolls back to the previous generation. */
+var EVO_ARCHETYPES = [
+  {
+    id: "assault", label: "猛攻適応",
+    transfers: [["ARM", "POW", 2], ["VIT", "CPU", 1]],
+    tacticDelta: { agg: 15, def: -10, hold: -10 },
+    favored: ["overclock", "burst"],
+    strength: "火力と会心が伸び、短期決戦と低耐久の相手を押し切る力があります。",
+    quirk: "防御を捨てすぎる過学習の傾向：装甲を削って火力に寄せたため、高火力や反射持ちの相手には自分も大きく削られます。"
+  },
+  {
+    id: "fortress", label: "重装適応",
+    transfers: [["POW", "ARM", 2], ["SPD", "VIT", 1]],
+    tacticDelta: { agg: -10, def: 15, hold: 5 },
+    favored: ["repair", "reflect"],
+    strength: "耐久と守備が伸び、長期戦と手数の多い相手に崩れにくい安定型です。",
+    quirk: "守りに寄せすぎる過学習の傾向：火力が落ちて長期化しやすく、自己回復持ちの相手を削り切れないことがあります。"
+  },
+  {
+    id: "tempo", label: "疾風演算適応",
+    transfers: [["POW", "SPD", 2], ["ARM", "CPU", 1]],
+    tacticDelta: { agg: 5, def: 5, hold: 20 },
+    favored: ["predict", "burst"],
+    strength: "手数・回避・スキル回転が伸び、速い相手や装甲の厚い相手をスキルで崩せます。",
+    quirk: "スキル温存しすぎる過学習の傾向：とどめのタイミングを待ちすぎて、短期決戦型に押し切られる場面があります。"
+  }
+];
+function statLabel(key) {
+  for (var i = 0; i < STAT_DEFS.length; i++) if (STAT_DEFS[i].key === key) return STAT_DEFS[i].label;
+  return key;
+}
+function evoTransfer(stats, from, to, n) {
+  for (var i = 0; i < n; i++) {
+    if (stats[from] > 2 && stats[to] < 14) { stats[from]--; stats[to]++; }
+  }
+}
+function specDiffs(stats, tactics, modules) {
+  var diffs = [];
+  STAT_DEFS.forEach(function (d) {
+    var a = state.stats[d.key], b = stats[d.key];
+    if (a !== b) diffs.push(d.label + " " + a + "→" + b + "（" + (b > a ? "+" : "") + (b - a) + "）");
+  });
+  [["agg", "攻撃性"], ["def", "守備意識"], ["hold", "スキル温存"]].forEach(function (pair) {
+    var a = state.tactics[pair[0]], b = tactics[pair[0]];
+    if (a !== b) diffs.push(pair[1] + " " + a + "→" + b);
+  });
+  state.modules.forEach(function (id) { if (modules.indexOf(id) < 0) diffs.push("モジュール外す：" + moduleName(id)); });
+  modules.forEach(function (id) { if (state.modules.indexOf(id) < 0) diffs.push("モジュール搭載：" + moduleName(id)); });
+  if (!diffs.length) diffs.push("大きな変更なし（微調整のみ）");
+  return diffs;
+}
+function dynamicQuirks(stats, tactics) {
+  var q = [];
+  if (stats.ARM <= 3) q.push("装甲が薄い（ARM " + stats.ARM + "）ため、高火力の相手に一気に削られる危険があります。");
+  if (tactics.hold >= 65) q.push("スキル温存が " + tactics.hold + " と高く、とどめ待ちで被弾がかさむ場面が出ます。");
+  if (tactics.def <= 15) q.push("守備意識が " + tactics.def + " まで低下し、被ダメージ減も回避もほぼ捨てています。");
+  if (tactics.agg >= 85) q.push("攻撃性が " + tactics.agg + " と高すぎて、与える以上に受ける場面が増えます。");
+  var dom = dominantStat(stats);
+  if (stats[dom] >= 12) q.push(statLabel(dom) + " 特化（" + stats[dom] + "）が行き過ぎており、その能力を封じられる相手には極端に弱い、相手依存の型です。");
+  return q;
+}
+function buildBranch(arch, rng, idx) {
+  var stats = cloneStats(state.stats);
+  arch.transfers.forEach(function (tr) { evoTransfer(stats, tr[0], tr[1], tr[2]); });
+  var tactics = cloneTactics(state.tactics);
+  ["agg", "def", "hold"].forEach(function (k) {
+    var jitter = ((rng() * 11) | 0) - 5;
+    tactics[k] = Math.max(0, Math.min(100, tactics[k] + arch.tacticDelta[k] + jitter));
+  });
+  var modules = state.modules.slice();
+  var fav = null;
+  for (var i = 0; i < arch.favored.length; i++) {
+    if (modules.indexOf(arch.favored[i]) < 0) { fav = arch.favored[i]; break; }
+  }
+  if (fav && rng() < 0.75) {
+    if (modules.length >= 2) modules[modules.length - 1] = fav; else modules.push(fav);
+  }
+  var dyn = dynamicQuirks(stats, tactics);
+  return {
+    id: "evo-" + Date.now() + "-" + idx,
+    name: "系統" + "ABC"[idx] + "：" + arch.label,
+    archetype: arch.id,
+    stats: stats, tactics: tactics, modules: modules,
+    diffs: specDiffs(stats, tactics, modules),
+    strength: arch.strength,
+    quirk: arch.quirk + (dyn.length ? " " + dyn[0] : "")
+  };
+}
+function generateEvolution() {
+  var rng = mulberry32((Math.random() * 1e9) | 0);
+  state.pendingEvo = { branches: EVO_ARCHETYPES.map(function (a, i) { return buildBranch(a, rng, i); }) };
+  evoBaseline = null;
+}
+var AUDIT_TRIALS = 30; // sims per opponent, per design (was 6: 17pt steps, mostly noise)
+/* Fixed seed set shared by the current design and every branch, so all
+   designs face the exact same 30 rolls per opponent (common random
+   numbers). Differences in the audit then reflect the design, not luck
+   of the draw, and re-opening the panel does not reshuffle the verdict. */
+function auditSeed(enemyIdx, trial) {
+  return (987654321 + enemyIdx * 100003 + trial * 7919) >>> 0;
+}
+function auditSpec(spec) {
+  var per = [], totalWins = 0, total = 0, N = AUDIT_TRIALS;
+  ENEMIES.forEach(function (e, enemyIdx) {
+    var w = 0;
+    for (var i = 0; i < N; i++) {
+      var r = runSim(spec, enemySpec(e), auditSeed(enemyIdx, i));
+      if (r.winner === "A") w++;
+    }
+    per.push({ id: e.id, name: e.name, wins: w, trials: N, rate: Math.round(w / N * 100) });
+    totalWins += w; total += N;
+  });
+  var best = per[0], worst = per[0];
+  per.forEach(function (p) { if (p.rate > best.rate) best = p; if (p.rate < worst.rate) worst = p; });
+  var vsCurrent = per[0];
+  per.forEach(function (p) { if (p.id === state.selectedEnemy) vsCurrent = p; });
+  if (isCodeEnemyId(state.selectedEnemy) || isOnlineEnemyId(state.selectedEnemy)) {
+    var ce = currentEnemy(), cw = 0;
+    for (var ci = 0; ci < N; ci++) { var cr = runSim(spec, enemySpec(ce), auditSeed(99, ci)); if (cr.winner === "A") cw++; }
+    vsCurrent = { id: ce.id, name: ce.name, wins: cw, trials: N, rate: Math.round(cw / N * 100) };
+  }
+  return { per: per, overall: Math.round(totalWins / total * 100), totalWins: totalWins, totalTrials: total, trialsPer: N, best: best, worst: worst, vsCurrent: vsCurrent };
+}
+var evoBaseline = null;
+function renderEvo() {
+  var wrap = $("evoPending");
+  var rollbackBtn = $("rollbackBtn"), rejectAllBtn = $("rejectAllEvoBtn");
+  rollbackBtn.disabled = battleLock || state.snapshots.length === 0;
+  rollbackBtn.textContent = state.snapshots.length
+    ? "前世代へ巻き戻し（第" + state.generation + "→第" + (state.generation - 1) + "世代）"
+    : "前世代へ巻き戻し";
+  rejectAllBtn.disabled = battleLock || !state.pendingEvo;
+  if (!state.pendingEvo || !state.pendingEvo.branches.length) {
+    wrap.innerHTML = '<p class="evo-empty">現在、未決定の進化候補はありません。バトルを終えると、ここに3つの進化系統と監査レポートが出ます。</p>';
+  } else {
+    if (!evoBaseline) evoBaseline = auditSpec(playerSpec());
+    var html = '<p class="evo-empty" style="margin:0 0 10px;">現行設計（第' + state.generation + '世代）の監査：全相手への総合勝率 <b>' + evoBaseline.overall + '%</b>（' + evoBaseline.totalWins + '/' + evoBaseline.totalTrials + '勝）／選択中の相手 ' + escHtml(evoBaseline.vsCurrent.name) + ' へは <b>' + evoBaseline.vsCurrent.rate + '%</b>（' + evoBaseline.vsCurrent.wins + '/' + evoBaseline.vsCurrent.trials + '勝）。下の候補と見比べてください（各相手' + AUDIT_TRIALS + '回・計' + evoBaseline.totalTrials + '回シミュレーション、勝率の刻みは約3ポイント）。</p>';
+    html += '<div class="evo-branches">';
+    state.pendingEvo.branches.forEach(function (br, idx) {
+      if (!br.audit || br.audit.trialsPer !== AUDIT_TRIALS) {
+        br.audit = auditSpec({ name: state.name, color: state.color, stats: br.stats, tactics: br.tactics, modules: br.modules });
+      }
+      var a = br.audit;
+      var diffPts = a.overall - evoBaseline.overall;
+      var diffLabel = diffPts > 0 ? '（現行 +' + diffPts + 'pt）' : (diffPts < 0 ? '（現行 ' + diffPts + 'pt）' : '（現行と同率）');
+      html += '<div class="evo-card">'
+        + '<div class="evo-name">' + escHtml(br.name) + '</div>'
+        + '<div class="evo-rate mono">総合勝率 <b>' + a.overall + '%</b> ' + diffLabel + '<br>内訳 ' + a.totalWins + '/' + a.totalTrials + '勝<br>選択中の相手へ <b>' + a.vsCurrent.rate + '%</b>（' + a.vsCurrent.wins + '/' + a.vsCurrent.trials + '勝）</div>'
+        + '<ul class="evo-diffs">' + br.diffs.map(function (d) { return "<li>" + escHtml(d) + "</li>"; }).join("") + '</ul>'
+        + '<div class="evo-sec"><span class="evo-tag good">強み</span>' + escHtml(br.strength) + '</div>'
+        + '<div class="evo-sec"><span class="evo-tag warn">過学習のクセ</span>' + escHtml(br.quirk) + '</div>'
+        + '<div class="evo-sec">得意：' + a.best.name + '（' + a.best.rate + '%）／苦手：' + a.worst.name + '（' + a.worst.rate + '%）</div>'
+        + '<div class="evo-matchups">' + a.per.map(function (p) {
+            return '<span class="evo-mu mono' + (p.rate >= 67 ? " hot" : (p.rate <= 33 ? " cold" : "")) + '">' + escHtml(p.name) + ' ' + p.rate + '%</span>';
+          }).join("") + '</div>'
+        + '<div class="evo-btns">'
+        + '<button type="button" class="btn btn-primary" data-adopt="' + idx + '"' + (battleLock ? " disabled" : "") + '>この系統を採用</button>'
+        + '<button type="button" class="btn" data-reject="' + idx + '"' + (battleLock ? " disabled" : "") + '>却下</button>'
+        + '</div></div>';
+    });
+    html += '</div>';
+    wrap.innerHTML = html;
+    Array.prototype.forEach.call(wrap.querySelectorAll("[data-adopt]"), function (btn) {
+      btn.addEventListener("click", function () { adoptBranch(parseInt(btn.getAttribute("data-adopt"), 10)); });
+    });
+    Array.prototype.forEach.call(wrap.querySelectorAll("[data-reject]"), function (btn) {
+      btn.addEventListener("click", function () { rejectBranch(parseInt(btn.getAttribute("data-reject"), 10)); });
+    });
+  }
+  // adopted-archetype collection
+  var colEl = $("evoCollection");
+  if (colEl) {
+    var distinct = EVO_ARCHETYPES.filter(function (a) { return (state.evoCollection[a.id] || 0) > 0; }).length;
+    var chips = EVO_ARCHETYPES.map(function (a) {
+      var c = state.evoCollection[a.id] || 0;
+      return '<span class="evo-mu mono' + (c ? " hot" : "") + '">' + escHtml(a.label) + "：" + (c ? "採用" + c + "回" : "未採用") + '</span>';
+    }).join("");
+    colEl.innerHTML = '<p class="evo-empty" style="margin:0 0 6px;">集めた系統 ' + distinct + ' / ' + EVO_ARCHETYPES.length + ' 種類（累計採用 ' + state.evoAdoptTotal + ' 回）。系統を採用するとここに記録され、3種類そろうと実績「系統コレクター」が解除されます。</p><div class="evo-matchups">' + chips + '</div>';
+  }
+  renderGuide();
+  // lineage tree / history
+  var nodes = [{ gen: 1, name: "初期設計", note: "進化の起点" }];
+  state.evoHistory.forEach(function (h) { nodes.push(h); });
+  var treeHtml = "";
+  nodes.forEach(function (n, i) {
+    var isCurrent = n.gen === state.generation && i === nodes.length - 1;
+    treeHtml += '<div class="evo-node' + (isCurrent ? " current" : "") + '"><span class="evo-dot"></span>'
+      + '<span class="evo-gen">第' + n.gen + '世代</span>'
+      + '<span><b>' + escHtml(n.name) + '</b> <span class="evo-note">' + escHtml(n.note || "") + (isCurrent ? "（現在）" : "") + '</span></span></div>';
+    if (i < nodes.length - 1) treeHtml += '<div class="evo-link">│</div>';
+  });
+  if (state.pendingEvo && state.pendingEvo.branches.length) {
+    treeHtml += '<div class="evo-link">│</div>'
+      + '<div class="evo-node"><span class="evo-dot" style="background:var(--ink-2)"></span>'
+      + '<span class="evo-gen">第' + (state.generation + 1) + '世代？</span>'
+      + '<span class="evo-note">進化候補 ' + state.pendingEvo.branches.length + ' 系統が監査待ちです</span></div>';
+  }
+  $("evoTree").innerHTML = treeHtml;
+}
+function adoptBranch(idx) {
+  if (guardBattle("進化の採用")) return;
+  if (!state.pendingEvo) return;
+  var br = state.pendingEvo.branches[idx];
+  if (!br) return;
+  state.snapshots.push(designSnapshot());
+  state.generation++;
+  state.evoAdoptTotal++;
+  state.evoCollection[br.archetype] = (state.evoCollection[br.archetype] || 0) + 1;
+  state.evoHistory.push({ gen: state.generation, name: br.name, note: "強み：" + br.strength + " クセ：" + br.quirk });
+  state.stats = cloneStats(br.stats);
+  state.tactics = cloneTactics(br.tactics);
+  state.modules = br.modules.slice();
+  state.pendingEvo = null;
+  evoBaseline = null;
+  syncTacticInputs();
+  $("simResult").textContent = "";
+  hideReport();
+  renderStatus(); renderOpponents(); renderDesign(); renderEvo();
+  checkAchievements(false);
+  saveProgress();
+  logLine("進化を採用：第" + state.generation + "世代「" + br.name + "」になりました。", "l-sys");
+}
+function rejectBranch(idx) {
+  if (guardBattle("進化の却下")) return;
+  if (!state.pendingEvo) return;
+  var br = state.pendingEvo.branches[idx];
+  state.pendingEvo.branches.splice(idx, 1);
+  if (!state.pendingEvo.branches.length) state.pendingEvo = null;
+  renderEvo();
+  saveProgress();
+  if (br) logLine("進化系統「" + br.name + "」を却下しました。", "l-sys");
+}
+function rollbackGeneration() {
+  if (guardBattle("巻き戻し")) return;
+  if (!state.snapshots.length) return;
+  var snap = state.snapshots.pop();
+  var leftGen = state.generation;
+  applySnapshot(snap);
+  state.generation = Math.max(1, state.generation - 1);
+  state.evoHistory = state.evoHistory.filter(function (h) { return h.gen <= state.generation; });
+  state.pendingEvo = null;
+  evoBaseline = null;
+  syncTacticInputs();
+  $("simResult").textContent = "";
+  hideReport();
+  renderStatus(); renderOpponents(); renderDesign(); renderEvo();
+  saveProgress();
+  logLine("巻き戻し：第" + leftGen + "世代を破棄し、第" + state.generation + "世代の設計に戻しました。", "l-sys");
+}
+
+/* ================= ACHIEVEMENT LOGIC ================= */
+function achvMet(id) {
+  switch (id) {
+    case "first_win": return state.wins >= 1;
+    case "clear_half": return clearedCount() >= 4;
+    case "clear_all": return clearedCount() >= ENEMIES.length;
+    case "first_evo": return state.evoAdoptTotal >= 1;
+    case "evo10": return state.evoAdoptTotal >= 10;
+    case "gen10": return state.generation >= 10;
+    case "endless10": return state.endlessBest >= 10;
+    case "code_win": return state.codeWinTotal >= 1;
+    case "sim90": return !!state.sim90Win;
+    case "collector": return EVO_ARCHETYPES.every(function (a) { return (state.evoCollection[a.id] || 0) >= 1; });
+  }
+  return false;
+}
+function renderAchievements() {
+  var grid = $("achvGrid");
+  if (!grid) return;
+  var n = 0;
+  grid.innerHTML = ACHV_DEFS.map(function (a) {
+    var un = !!state.achv[a.id];
+    if (un) n++;
+    return '<div class="achv' + (un ? " unlocked" : "") + '"><div class="achv-mark">' + (un ? "✓" : "・") + '</div><div><div class="achv-name">' + escHtml(a.name) + '</div><div class="achv-desc">' + escHtml(a.desc) + (un ? "" : "（未解除）") + '</div></div></div>';
+  }).join("");
+  $("achvCount").textContent = "— " + n + " / " + ACHV_DEFS.length + " 解除";
+}
+function checkAchievements(silent) {
+  var newly = [];
+  ACHV_DEFS.forEach(function (a) {
+    if (!state.achv[a.id] && achvMet(a.id)) { state.achv[a.id] = true; newly.push(a); }
+  });
+  if (newly.length && !silent) {
+    newly.forEach(function (a) { logLine("実績解除：「" + a.name + "」— " + a.desc, "l-skill"); });
+    var t = $("achvToast");
+    if (t) {
+      t.textContent = "実績解除！ " + newly.map(function (a) { return "「" + a.name + "」"; }).join(" ");
+      t.hidden = false;
+      setTimeout(function () { t.hidden = true; }, 6000);
+    }
+  }
+  renderAchievements();
+  renderGuide();
+  return newly;
+}
+
+/* ================= ONLINE (Phase 3 + Friend server ver.) =================
+   Same Firebase project as the player's other published games
+   (mini-royale-e9c57, shared with Racing Forecaster / Mini Royale /
+   Baken Planner) and the same client style: the config is a public
+   client identifier, all guarding lives in the Firestore rules.
+   AI Battler uses its OWN collection only: ai_battler_machines
+   (one doc per player, doc id = playerId).
+   RULES STILL NEEDED on the Firebase side (not changed by this build):
+     match /ai_battler_machines/{playerId} { allow read: if true;
+       allow create, update: if <field/size validation>; allow delete: if true; }
+   Until those rules exist, every call below fails with permission-denied
+   and the panel degrades to the offline guidance instead of hanging.
+   Defense records are the simple client-reported scheme: the challenger's
+   client increments defChallenged/defWins on the defender's doc.
+   Strict server-side re-verification is a documented future task. */
+var FB_CFG = { apiKey: "AIzaSyBGsifl3_nKDCxqjgA4Gu7z0Rpsq1wGQe4", authDomain: "mini-royale-e9c57.firebaseapp.com", projectId: "mini-royale-e9c57", storageBucket: "mini-royale-e9c57.firebasestorage.app", messagingSenderId: "329990007186", appId: "1:329990007186:web:6c209f77bf58800947394b" };
+var POOL_COLLECTION = "ai_battler_machines";
+var fbDb = null, fbTried = false;
+function fbGetDb() {
+  if (fbDb) return fbDb;
+  if (fbTried) return null;
+  fbTried = true;
+  try {
+    if (typeof firebase === "undefined" || !firebase.firestore) return null;
+    if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FB_CFG);
+    fbDb = firebase.firestore();
+  } catch (e) { fbDb = null; }
+  return fbDb;
+}
+function fbTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms); })]);
+}
+/* ---------- player identity & name safety ---------- */
+var PLAYER_ID_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function ensurePlayerId() {
+  if (/^AB-[A-Z0-9]{6}$/.test(state.playerId)) return state.playerId;
+  var rng = mulberry32((Math.random() * 1e9) | 0), s = "";
+  for (var i = 0; i < 6; i++) s += PLAYER_ID_CHARS[(rng() * PLAYER_ID_CHARS.length) | 0];
+  state.playerId = "AB-" + s;
+  saveProgress();
+  return state.playerId;
+}
+var NG_NAME_WORDS = ["死ね", "殺す", "殺し", "自殺", "管理者", "運営", "公式", "http", "www.", ".com", ".jp", "@", "admin", "fuck", "shit", "bitch", "nigger", "nigga", "porn", "ポルノ", "アダルト", "出会い系"];
+function nameHasNG(name) {
+  var low = String(name || "").toLowerCase();
+  return NG_NAME_WORDS.some(function (w) { return low.indexOf(w) >= 0; });
+}
+function sanitizePlayerName(name) {
+  return String(name == null ? "" : name).replace(/[<>"'&`]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
+}
+function validatePlayerName(name) {
+  var n = sanitizePlayerName(name);
+  if (!n) return { ok: false, error: "プレイヤー名が空です。1文字以上で入力してください。" };
+  if (nameHasNG(n)) return { ok: false, error: "その名前には使えない言葉が含まれています。別の名前を選んでください。" };
+  return { ok: true, name: n };
+}
+function displayPlayerName(name) {
+  var n = sanitizePlayerName(name);
+  if (!n) return "名無しのプレイヤー";
+  if (nameHasNG(n)) return "（伏せられた名前）";
+  return n;
+}
+/* ---------- pool entries ---------- */
+function strengthScore(stats, gen) { return statSum(stats) + Math.min(20, (gen || 1)); }
+function poolEntryFromDoc(playerId, d) {
+  if (!d || typeof d !== "object") return null;
+  var snap = validSnapshot({ name: d.machineName, color: d.color, stats: d.stats, tactics: d.tactics, modules: d.modules });
+  if (!snap) return null;
+  var budget = (typeof d.budget === "number" && d.budget >= BASE_BUDGET && d.budget <= 999) ? Math.floor(d.budget) : BASE_BUDGET;
+  if (statSum(snap.stats) > budget) return null; // tampered / invalid design never enters the arena
+  var gen = (typeof d.gen === "number" && d.gen >= 1 && d.gen <= 999) ? Math.floor(d.gen) : 1;
+  function num(v) { return (typeof v === "number" && v >= 0 && v <= 1000000) ? Math.floor(v) : 0; }
+  return {
+    playerId: playerId, playerName: displayPlayerName(d.playerName),
+    machineName: snap.name, color: snap.color, stats: snap.stats, tactics: snap.tactics, modules: snap.modules,
+    gen: gen, budget: budget, wins: num(d.wins), losses: num(d.losses),
+    defChallenged: num(d.defChallenged), defWins: num(d.defWins)
+  };
+}
+function fetchPoolEntries() {
+  var db = fbGetDb();
+  if (!db) return Promise.resolve(null);
+  return fbTimeout(db.collection(POOL_COLLECTION).limit(100).get(), 9000).then(function (snap) {
+    var out = [];
+    snap.forEach(function (doc) {
+      var e = poolEntryFromDoc(doc.id, doc.data());
+      if (e) out.push(e);
+    });
+    return out;
+  }, function () { return null; });
+}
+function fetchPoolEntry(playerId) {
+  var db = fbGetDb();
+  if (!db) return Promise.resolve(null);
+  return fbTimeout(db.collection(POOL_COLLECTION).doc(playerId).get(), 9000).then(function (doc) {
+    if (!doc.exists) return { missing: true };
+    return poolEntryFromDoc(doc.id, doc.data()) || { missing: true };
+  }, function () { return null; });
+}
+/* ---------- my machine: publish / unpublish ---------- */
+function myPoolSig() {
+  return JSON.stringify([state.playerName, state.name, state.color, state.stats, state.tactics, state.modules, state.generation, state.budget, state.wins, state.losses]);
+}
+var publishTimer = null;
+function publishMyMachine(force) {
+  if (state.onlineOptOut || !state.playerName) return Promise.resolve(false);
+  if (!force && state.poolSig === myPoolSig()) return Promise.resolve(true);
+  if (!force) { // debounce design-change bursts into one write
+    if (publishTimer) clearTimeout(publishTimer);
+    return new Promise(function (resolve) {
+      publishTimer = setTimeout(function () { publishMyMachine(true).then(resolve); }, 2500);
+    });
+  }
+  var db = fbGetDb();
+  if (!db || typeof firebase === "undefined") { setNetStatus("error", "Firebase SDKを読み込めなかったため登録できませんでした。通信環境を確認してください。オフライン機能はそのまま遊べます。"); return Promise.resolve(false); }
+  ensurePlayerId();
+  var doc = {
+    playerId: state.playerId, playerName: state.playerName,
+    machineName: state.name, color: state.color,
+    stats: cloneStats(state.stats), tactics: cloneTactics(state.tactics), modules: state.modules.slice(),
+    gen: state.generation, budget: state.budget, wins: state.wins, losses: state.losses,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  var sig = myPoolSig();
+  return fbTimeout(db.collection(POOL_COLLECTION).doc(state.playerId).set(doc, { merge: true }), 9000).then(function () {
+    state.poolSig = sig; saveProgress();
+    setPublishFeedback("プールに登録／更新しました。", true);
+    renderPublishState();
+    return true;
+  }, function (err) {
+    setPublishFeedback("登録に失敗しました：" + netErrorText(err), false);
+    return false;
+  });
+}
+function unpublishMyMachine() {
+  var db = fbGetDb();
+  if (!db) return Promise.resolve(false);
+  ensurePlayerId();
+  return fbTimeout(db.collection(POOL_COLLECTION).doc(state.playerId).delete(), 9000).then(function () {
+    state.poolSig = ""; saveProgress(); return true;
+  }, function () { return false; });
+}
+function recordDefenseResult(ownerId, defenderWon) {
+  try {
+    var db = fbGetDb();
+    if (!db || typeof firebase === "undefined" || !ownerId || ownerId === state.playerId) return;
+    var inc = firebase.firestore.FieldValue.increment;
+    fbTimeout(db.collection(POOL_COLLECTION).doc(ownerId).update({
+      defChallenged: inc(1), defWins: inc(defenderWon ? 1 : 0)
+    }), 9000).then(function () {}, function () {});
+  } catch (e) {}
+}
+/* ---------- online UI ---------- */
+function netErrorText(err) {
+  var code = err && err.code ? String(err.code) : "";
+  if (code.indexOf("permission-denied") >= 0) return "Firestoreのルールで許可されていません（ai_battler_machines 用ルールの追加が残作業です）";
+  if (err && err.message === "timeout") return "応答がタイムアウトしました（通信が混雑している可能性があります）";
+  if (code.indexOf("unavailable") >= 0) return "ネットワークに接続できませんでした";
+  return "通信に失敗しました" + (code ? "（" + code + "）" : "");
+}
+function setNetStatus(kind, text) {
+  var el = $("netStatus");
+  if (!el) return;
+  el.className = "net-status" + (kind === "ok" ? " ok" : (kind === "error" ? " err" : ""));
+  el.textContent = text;
+}
+function setPublishFeedback(msg, ok) {
+  var el = $("publishFeedback");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.className = "code-feedback" + (msg ? (ok ? " ok" : " err") : "");
+}
+function setFriendFeedback(msg, ok) {
+  var el = $("friendFeedback");
+  el.textContent = msg || "";
+  el.className = "code-feedback" + (msg ? (ok ? " ok" : " err") : "");
+}
+function renderPublishState() {
+  var t = $("publishStateText"), btn = $("optOutBtn");
+  if (!t || !btn) return;
+  if (!state.playerName) t.textContent = "プレイヤー名を保存すると登録できるようになります。登録はデフォルトONです（この画面でいつでも「公開しない」に切り替えられます）。";
+  else if (state.onlineOptOut) t.textContent = "現在：公開しない設定です。あなたのAIはプールに登録されておらず、他のプレイヤーの相手候補に出ません。";
+  else t.textContent = "現在：登録ONです。あなたのAI「" + state.name + "」（第" + state.generation + "世代）はプールに公開され、設計・戦績の変更は自動で反映されます。";
+  btn.textContent = state.onlineOptOut ? "公開する（登録を再開）" : "公開しない（オプトアウト）";
+  btn.classList.toggle("net-toggle-on", state.onlineOptOut);
+}
+function selectOnlineOpponent(entry, viaLabel) {
+  if (guardBattle("対戦相手の変更")) return;
+  var opp = {
+    id: "net-" + entry.playerId,
+    name: entry.machineName, title: "オンライン対戦相手", color: entry.color,
+    stats: cloneStats(entry.stats), tactics: cloneTactics(entry.tactics), modules: entry.modules.slice(),
+    generation: entry.gen, ownerId: entry.playerId, ownerName: entry.playerName,
+    intro: "プレイヤー「" + entry.playerName + "」のAI（第" + entry.gen + "世代・合計" + statSum(entry.stats) + "pt／戦績 " + entry.wins + "勝 " + entry.losses + "敗）。プールから取得した最新版です。"
+  };
+  var replaced = false;
+  state.onlineOpponents = state.onlineOpponents.map(function (o) { if (o.id === opp.id) { replaced = true; return opp; } return o; });
+  if (!replaced) state.onlineOpponents.push(opp);
+  state.selectedEnemy = opp.id;
+  renderOpponents(); renderVS();
+  $("simResult").textContent = ""; hideReport();
+  saveProgress();
+  state.oppTab = "ghost"; saveProgress();
+  logLine((viaLabel || "オンライン対戦") + "：プレイヤー「" + entry.playerName + "」のAI「" + entry.machineName + "」を対戦相手に選びました。アリーナで事前検証→バトル開始できます。", "l-sys");
+  showScreen("battle");
+  setTimeout(function () { var st = $("stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
+}
+function ghostItemHtml(e, extraBtn) {
+  return '<span class="opp-face" style="width:40px;height:40px;flex:none;background:var(--stage);border-radius:9px;display:grid;place-items:center;overflow:hidden;">' + botSVG(e.color, dominantStat(e.stats), 34) + '</span>'
+    + '<span class="co-meta"><span class="co-name">' + escHtml(e.machineName) + '（第' + e.gen + '世代）</span><br>'
+    + '<span class="co-sub">プレイヤー：' + escHtml(e.playerName) + '（' + escHtml(e.playerId) + '）／合計 ' + statSum(e.stats) + 'pt／戦績 ' + e.wins + '勝 ' + e.losses + '敗／防衛 ' + e.defWins + '/' + e.defChallenged + '</span></span>'
+    + (extraBtn || "");
+}
+function renderGhostList(entries) {
+  var wrap = $("ghostList");
+  if (!entries) { wrap.innerHTML = '<p class="evo-empty" style="margin:0;">ゴースト一覧を取得できませんでした（オフライン、またはプール未許可）。時間をおいて再試行するか、オフラインで遊んでください。</p>'; return; }
+  var others = entries.filter(function (e) { return e.playerId !== state.playerId; });
+  if (!others.length) { wrap.innerHTML = '<p class="evo-empty" style="margin:0;">まだ他のプレイヤーのAIがプールにいません。あなたのAIを登録して、最初のゴーストになりましょう。</p>'; return; }
+  wrap.innerHTML = "";
+  others.forEach(function (e) {
+    var item = document.createElement("div");
+    item.className = "net-item";
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn btn-primary"; btn.textContent = "このAIと戦う";
+    btn.disabled = battleLock;
+    btn.addEventListener("click", function () { selectOnlineOpponent(e, "ゴースト対戦"); });
+    item.innerHTML = ghostItemHtml(e, "");
+    item.appendChild(btn);
+    wrap.appendChild(item);
+  });
+}
+var friendCache = {}; // playerId -> pool entry (for names/records display)
+function renderFriends() {
+  var wrap = $("friendList");
+  if (!wrap) return;
+  if (!state.friends.length) {
+    wrap.innerHTML = '<p class="evo-empty" style="margin:0;">まだフレンドはいません。上の検索でプレイヤーIDまたは名前から登録できます。</p>';
+    return;
+  }
+  wrap.innerHTML = "";
+  state.friends.forEach(function (pid) {
+    var e = friendCache[pid];
+    var rec = state.friendRecords[pid] || { w: 0, l: 0 };
+    var item = document.createElement("div");
+    item.className = "net-item";
+    item.innerHTML = e ? ghostItemHtml(e, "") : '<span class="co-meta"><span class="co-name">' + escHtml(pid) + '</span><br><span class="co-sub">プールの情報を未取得（「最新版で戦う」で取得します）</span></span>';
+    var meta = document.createElement("span");
+    meta.className = "co-sub"; meta.style.flex = "none";
+    meta.textContent = "対戦 " + rec.w + "勝 " + rec.l + "敗";
+    var fightBtn = document.createElement("button");
+    fightBtn.type = "button"; fightBtn.className = "btn btn-primary"; fightBtn.textContent = "最新版で戦う";
+    fightBtn.disabled = battleLock;
+    fightBtn.addEventListener("click", function () {
+      if (guardBattle("対戦相手の変更")) return;
+      fightBtn.disabled = true; fightBtn.textContent = "取得中…";
+      fetchPoolEntry(pid).then(function (entry) {
+        fightBtn.disabled = false; fightBtn.textContent = "最新版で戦う";
+        if (!entry) { setFriendFeedback("フレンドのAIを取得できませんでした（オフライン、またはプール未許可）。", false); return; }
+        if (entry.missing) { setFriendFeedback("フレンド（" + pid + "）はプールに登録されていませんでした（公開を停止した可能性があります）。", false); return; }
+        friendCache[pid] = entry;
+        renderFriends();
+        selectOnlineOpponent(entry, "フレンド対戦");
+      });
+    });
+    var delBtn = document.createElement("button");
+    delBtn.type = "button"; delBtn.className = "btn"; delBtn.textContent = "外す";
+    delBtn.disabled = battleLock;
+    delBtn.addEventListener("click", function () {
+      if (guardBattle("フレンドの変更")) return;
+      state.friends = state.friends.filter(function (x) { return x !== pid; });
+      delete state.friendRecords[pid];
+      renderFriends(); saveProgress();
+      setFriendFeedback("フレンドから外しました。", true);
+    });
+    item.appendChild(meta); item.appendChild(fightBtn); item.appendChild(delBtn);
+    wrap.appendChild(item);
+  });
+}
+function renderRanking(entries) {
+  var wrap = $("rankingList");
+  if (!entries) {
+    wrap.innerHTML = '<p class="evo-empty" style="margin:0;">ランキングを取得できませんでした（オフライン、またはプール未許可）。</p>';
+    $("rankingFeedback").textContent = "";
+    return;
+  }
+  if (!entries.length) {
+    wrap.innerHTML = '<p class="evo-empty" style="margin:0;">まだプール登録者がいません。あなたのAIを登録すると、ここに名前が載ります。</p>';
+    $("rankingFeedback").textContent = "";
+    return;
+  }
+  var sorted = entries.slice().sort(function (a, b) {
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    var ra = a.wins + a.losses ? a.wins / (a.wins + a.losses) : 0;
+    var rb = b.wins + b.losses ? b.wins / (b.wins + b.losses) : 0;
+    if (rb !== ra) return rb - ra;
+    return strengthScore(b.stats, b.gen) - strengthScore(a.stats, a.gen);
+  });
+  var myIdx = -1;
+  sorted.forEach(function (e, i) { if (e.playerId === state.playerId) myIdx = i; });
+  var show = sorted.slice(0, 20);
+  if (myIdx >= 20) show.push(sorted[myIdx]);
+  wrap.innerHTML = show.map(function (e) {
+    var i = sorted.indexOf(e);
+    var total = e.wins + e.losses;
+    var rate = total ? Math.round(e.wins / total * 100) : 0;
+    return '<div class="rank-row' + (e.playerId === state.playerId ? " me" : "") + '">'
+      + '<span class="rk mono">' + (i + 1) + '</span>'
+      + '<span><span class="r-name">' + escHtml(e.playerName) + '</span> <span class="r-sub">／ ' + escHtml(e.machineName) + '（第' + e.gen + '世代）' + (e.playerId === state.playerId ? " ＝ あなた" : "") + '</span></span>'
+      + '<span class="r-score mono">' + e.wins + '勝 ' + e.losses + '敗（' + rate + '%）<br><span class="r-sub">防衛 ' + e.defWins + '/' + e.defChallenged + '</span></span></div>';
+  }).join("");
+  $("rankingFeedback").textContent = myIdx >= 0
+    ? "あなたは " + (myIdx + 1) + " 位 / " + sorted.length + " 人です。"
+    : "あなたはまだランキングに載っていません（プール未登録、または取得範囲外）。";
+  $("rankingFeedback").className = "code-feedback ok";
+}
+function renderDefense(entry) {
+  var t = $("defenseText");
+  if (!t) return;
+  if (!entry || entry.missing) {
+    t.textContent = state.onlineOptOut
+      ? "「公開しない」設定のため、プールに登録されていません。公開を再開すると防衛戦績が記録されます。"
+      : "まだプールに登録が確認できていません。「プールに登録／更新する」を押すと、防衛戦績の記録が始まります。";
+    return;
+  }
+  t.textContent = "あなたのAIはこれまで " + entry.defChallenged + " 回挑戦を受け、" + entry.defWins + " 回防衛に成功しました"
+    + (entry.defChallenged ? "（防衛率 " + Math.round(entry.defWins / entry.defChallenged * 100) + "%）" : "")
+    + "。挑戦した側のクライアントが記録する簡易方式のため、反映まで少し時間がかかることがあります。";
+}
+function refreshFriendsCache() {
+  if (!state.friends.length) { renderFriends(); return; }
+  Promise.all(state.friends.map(function (pid) { return fetchPoolEntry(pid); })).then(function (res) {
+    res.forEach(function (entry, i) { if (entry && !entry.missing) friendCache[state.friends[i]] = entry; });
+    renderFriends();
+  });
+}
+function initOnline() {
+  ensurePlayerId();
+  $("playerIdLabel").textContent = state.playerId;
+  if (state.playerName) $("playerNameInput").value = state.playerName;
+  renderPublishState();
+  renderFriends();
+  var db = fbGetDb();
+  if (!db) {
+    setNetStatus("error", "オンライン機能を読み込めませんでした（Firebase SDKの取得に失敗）。ラダー・設計コード共有・エンドレスなどのオフライン機能はそのまま遊べます。下の「オフラインで遊ぶ」からどうぞ。");
+    return;
+  }
+  setNetStatus("", "オンライン接続を確認しています…");
+  fetchPoolEntry(state.playerId).then(function (entry) {
+    if (entry === null) {
+      setNetStatus("error", "プールへ接続できませんでした（通信エラー、またはFirestoreルールに ai_battler_machines の許可がまだ無い可能性があります）。無限に待つことはありません——オフライン機能はそのまま遊べます。");
+      renderDefense(null);
+      return;
+    }
+    setNetStatus("ok", "オンライン接続OK：ゴーストプール（" + POOL_COLLECTION + "）に接続しています。");
+    renderDefense(entry.missing ? null : entry);
+    if (!entry.missing) friendCache[state.playerId] = entry;
+    publishMyMachine(false); // sig-suppressed auto-update of my pool entry
+    refreshFriendsCache();
+  });
+}
+/* ---------- online wiring ---------- */
+$("savePlayerNameBtn").addEventListener("click", function () {
+  if (guardBattle("プレイヤー名の変更")) return;
+  var v = validatePlayerName($("playerNameInput").value);
+  var fb = $("playerNameFeedback");
+  if (!v.ok) { fb.textContent = v.error; fb.className = "code-feedback err"; return; }
+  state.playerName = v.name;
+  $("playerNameInput").value = v.name;
+  state.poolSig = ""; // name is part of the pool doc: force re-publish
+  saveProgress();
+  renderPublishState();
+  fb.textContent = "プレイヤー名「" + v.name + "」を保存しました。この名前がオンラインで表示されます。";
+  fb.className = "code-feedback ok";
+  publishMyMachine(true);
+  logLine("プレイヤー名を「" + v.name + "」に設定しました（ID：" + state.playerId + "）。", "l-sys");
+});
+$("copyPlayerIdBtn").addEventListener("click", function () {
+  ensurePlayerId();
+  var done = function () { setFriendFeedback("プレイヤーIDをコピーしました。フレンドに渡してください。", true); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(state.playerId).then(done, function () { setFriendFeedback("コピーできませんでした。ID：" + state.playerId, false); });
+  } else setFriendFeedback("この環境ではコピーできません。ID：" + state.playerId, false);
+});
+$("publishBtn").addEventListener("click", function () {
+  if (guardBattle("オンライン登録")) return;
+  if (!state.playerName) { setPublishFeedback("先にプレイヤー名を保存してください（名前は他のプレイヤーに表示されます。本名は避けてください）。", false); return; }
+  if (state.onlineOptOut) { setPublishFeedback("「公開しない」設定中です。先に「公開する（登録を再開）」を押してください。", false); return; }
+  setPublishFeedback("登録しています…", true);
+  publishMyMachine(true).then(function (ok) { if (ok) fetchPoolEntry(state.playerId).then(renderDefense); });
+});
+$("optOutBtn").addEventListener("click", function () {
+  if (guardBattle("公開設定の変更")) return;
+  if (!state.onlineOptOut) {
+    state.onlineOptOut = true;
+    saveProgress(); renderPublishState();
+    if (!fbGetDb()) {
+      setPublishFeedback("「公開しない」に切り替えました（現在オフラインのため、プール側の削除は次回接続時に反映されます）。", true);
+      renderDefense(null);
+    } else {
+      unpublishMyMachine().then(function (ok) {
+        setPublishFeedback(ok ? "「公開しない」に切り替え、プールから削除しました。" : "「公開しない」に切り替えました（プール側の削除は通信に失敗したため、次回接続時に反映されます）。", true);
+        renderDefense(null);
+      });
+    }
+    logLine("オンライン登録をオプトアウトしました（プールから削除）。", "l-sys");
+  } else {
+    state.onlineOptOut = false;
+    saveProgress(); renderPublishState();
+    setPublishFeedback("公開を再開しました。", true);
+    publishMyMachine(true);
+    logLine("オンライン登録を再開しました。", "l-sys");
+  }
+});
+$("fetchGhostsBtn").addEventListener("click", function () {
+  if (guardBattle("ゴースト一覧の取得")) return;
+  $("ghostList").innerHTML = '<p class="evo-empty" style="margin:0;">ゴースト一覧を取得しています…</p>';
+  fetchPoolEntries().then(function (entries) {
+    if (entries) setNetStatus("ok", "オンライン接続OK：ゴーストプールに接続しています。");
+    renderGhostList(entries);
+  });
+});
+$("randomGhostBtn").addEventListener("click", function () {
+  if (guardBattle("ランダムゴーストマッチ")) return;
+  $("ghostList").innerHTML = '<p class="evo-empty" style="margin:0;">実力の近いゴーストを探しています…</p>';
+  fetchPoolEntries().then(function (entries) {
+    if (!entries) { renderGhostList(null); return; }
+    var others = entries.filter(function (e) { return e.playerId !== state.playerId; });
+    if (!others.length) { renderGhostList(entries); return; }
+    var myScore = strengthScore(state.stats, state.generation);
+    others.sort(function (a, b) {
+      return Math.abs(strengthScore(a.stats, a.gen) - myScore) - Math.abs(strengthScore(b.stats, b.gen) - myScore);
+    });
+    var near = others.slice(0, Math.min(3, others.length));
+    var pick = near[(Math.random() * near.length) | 0];
+    renderGhostList(entries);
+    selectOnlineOpponent(pick, "ランダムゴーストマッチ");
+  });
+});
+$("friendSearchBtn").addEventListener("click", function () {
+  if (guardBattle("フレンド登録")) return;
+  var q = $("friendSearchInput").value.replace(/\s+/g, " ").trim();
+  if (!q) { setFriendFeedback("プレイヤーID（AB-XXXXXX）または名前の一部を入力してください。", false); return; }
+  ensurePlayerId();
+  function addFriend(entry) {
+    if (entry.playerId === state.playerId) { setFriendFeedback("自分自身はフレンドに登録できません。", false); return; }
+    if (state.friends.indexOf(entry.playerId) >= 0) { setFriendFeedback("「" + entry.playerName + "」はすでにフレンドです。", false); return; }
+    if (state.friends.length >= 50) { setFriendFeedback("フレンドは最大50人までです。", false); return; }
+    state.friends.push(entry.playerId);
+    friendCache[entry.playerId] = entry;
+    saveProgress(); renderFriends();
+    setFriendFeedback("フレンドに登録しました：「" + entry.playerName + "」（" + entry.playerId + "）。一覧の「最新版で戦う」からいつでも再戦できます。", true);
+    logLine("フレンド登録：「" + entry.playerName + "」（" + entry.playerId + "）。", "l-sys");
+  }
+  var idMatch = q.toUpperCase().match(/^AB-[A-Z0-9]{6}$/);
+  if (idMatch) {
+    setFriendFeedback("検索しています…", true);
+    fetchPoolEntry(idMatch[0]).then(function (entry) {
+      if (!entry) { setFriendFeedback("検索できませんでした（オフライン、またはプール未許可）。", false); return; }
+      if (entry.missing) { setFriendFeedback("ID " + idMatch[0] + " のプレイヤーはプールに見つかりませんでした。", false); return; }
+      addFriend(entry);
+    });
+  } else {
+    setFriendFeedback("名前で検索しています…", true);
+    fetchPoolEntries().then(function (entries) {
+      if (!entries) { setFriendFeedback("検索できませんでした（オフライン、またはプール未許可）。", false); return; }
+      var hits = entries.filter(function (e) { return e.playerName.indexOf(q) >= 0 || e.machineName.indexOf(q) >= 0; });
+      if (!hits.length) { setFriendFeedback("「" + q + "」に一致するプレイヤーがプールに見つかりませんでした（取得範囲は最新100件まで）。", false); return; }
+      if (hits.length > 1) setFriendFeedback(hits.length + " 人見つかりました。先頭の「" + hits[0].playerName + "」を登録します。", true);
+      addFriend(hits[0]);
+    });
+  }
+});
+$("fetchRankingBtn").addEventListener("click", function () {
+  if (guardBattle("ランキングの取得")) return;
+  $("rankingList").innerHTML = '<p class="evo-empty" style="margin:0;">ランキングを取得しています…</p>';
+  fetchPoolEntries().then(function (entries) {
+    if (entries) setNetStatus("ok", "オンライン接続OK：ゴーストプールに接続しています。");
+    renderRanking(entries);
+  });
+});
+$("offlinePlayBtn").addEventListener("click", function () {
+  showScreen("battle");
+});
+
+/* ================= WIRING ================= */
+$("guideBtn").addEventListener("click", function () {
+  var el = document.getElementById(guideTargetId);
+  var screenFor = { simBtn: "battle", fightBtn: "battle", stage: "battle", oppList: "battle", evoPanel: "audit", designPanel: "design", onlinePanel: "online", codePanel: "records" };
+  var scr = screenFor[guideTargetId] || "battle";
+  if (guideTargetId === "oppList" && state.pendingEvo) scr = "battle";
+  showScreen(scr);
+  setTimeout(function () {
+    var el2 = document.getElementById(guideTargetId);
+    if (!el2) return;
+    el2.scrollIntoView({ behavior: "smooth", block: "center" });
+    el2.classList.add("guide-highlight");
+    setTimeout(function () { el2.classList.remove("guide-highlight"); }, 1800);
+  }, 90);
+  void el;
+});
+$("fightBtn").addEventListener("click", startBattle);
+$("rematchBtn").addEventListener("click", function () { showScreen("battle"); setTimeout(function () { var st = $("stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); startBattle(); });
+$("nextOppBtn").addEventListener("click", function () {
+  var idx = ENEMIES.indexOf(currentEnemy());
+  if (idx + 1 < ENEMIES.length) {
+    state.selectedEnemy = ENEMIES[idx + 1].id;
+    stopBattle(true); renderOpponents(); renderVS(); $("simResult").textContent = ""; hideReport();
+    saveProgress();
+    showScreen("battle");
+    setTimeout(function () { var st = $("stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+  }
+});
+$("copyCodeBtn").addEventListener("click", function () {
+  if (guardBattle("コードのコピー")) return;
+  refreshExportCode();
+  var code = $("exportCode").value;
+  var done = function () { $("copyFeedback").textContent = "コピーしました"; setTimeout(function () { $("copyFeedback").textContent = ""; }, 2200); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(done, function () { $("exportCode").select(); try { document.execCommand("copy"); done(); } catch (e) { $("copyFeedback").textContent = "コピーできませんでした。コードを選択して手動でコピーしてください"; } });
+  } else { $("exportCode").select(); try { document.execCommand("copy"); done(); } catch (e) { $("copyFeedback").textContent = "コピーできませんでした。コードを選択して手動でコピーしてください"; } }
+});
+$("importAsOpponentBtn").addEventListener("click", function () {
+  if (guardBattle("コードの読み込み")) return;
+  var parsed = parseDesignCode($("importCode").value);
+  if (!parsed.ok) { setImportFeedback("読み込みを拒否しました：" + parsed.error, false); return; }
+  if (state.codeOpponents.length >= 20) { setImportFeedback("読み込みを拒否しました：コード対戦相手は最大20体までです。不要な相手を削除してください。", false); return; }
+  var opp = {
+    id: "code-" + Date.now() + "-" + ((Math.random() * 1e6) | 0),
+    name: parsed.snap.name, title: "コード対戦相手", color: parsed.snap.color,
+    stats: parsed.snap.stats, tactics: parsed.snap.tactics, modules: parsed.snap.modules,
+    generation: parsed.generation,
+    intro: "設計コードから読み込んだ相手（第" + parsed.generation + "世代・合計" + parsed.sum + "pt）。通常の相手と同じ流れで戦えます。"
+  };
+  state.codeOpponents.push(opp);
+  state.selectedEnemy = opp.id;
+  setImportFeedback("対戦相手として読み込みました：「" + opp.name + "」（第" + opp.generation + "世代・合計" + parsed.sum + "pt）を選択中です。アリーナで事前検証→バトル開始できます。", true);
+  $("importCode").value = "";
+  renderOpponents(); renderCodeOpponents(); renderVS(); saveProgress();
+  logLine("設計コードから対戦相手「" + opp.name + "」を読み込み、選択しました。", "l-sys");
+});
+$("importAsSelfBtn").addEventListener("click", function () {
+  if (guardBattle("コードの読み込み")) return;
+  var parsed = parseDesignCode($("importCode").value);
+  if (!parsed.ok) { setImportFeedback("読み込みを拒否しました：" + parsed.error, false); return; }
+  applySnapshot(parsed.snap);
+  state.generation = parsed.generation;
+  state.budget = Math.max(state.budget, parsed.budget, parsed.sum);
+  state.evoHistory = parsed.lineage.slice();
+  state.snapshots = [];
+  state.pendingEvo = null;
+  evoBaseline = null;
+  syncTacticInputs();
+  setImportFeedback("自分の設計として読み込みました：「" + parsed.snap.name + "」（第" + parsed.generation + "世代・合計" + parsed.sum + "pt／上限" + state.budget + "）。以前の設計は上書きされました。", true);
+  $("importCode").value = "";
+  $("simResult").textContent = ""; hideReport();
+  renderStatus(); renderOpponents(); renderDesign(); renderEvo(); refreshExportCode(); saveProgress();
+  logLine("設計コードから自分の設計を読み込みました：第" + state.generation + "世代「" + state.name + "」。", "l-sys");
+});
+$("toDesignBtn").addEventListener("click", function () { showScreen("design"); });
+$("rollbackBtn").addEventListener("click", rollbackGeneration);
+$("rejectAllEvoBtn").addEventListener("click", function () {
+  if (guardBattle("進化の却下")) return;
+  if (!state.pendingEvo) return;
+  state.pendingEvo = null;
+  renderEvo();
+  saveProgress();
+  logLine("今回の進化をすべて却下しました。現行の第" + state.generation + "世代のまま戦います。", "l-sys");
+});
+$("resetAllBtn").addEventListener("click", function () {
+  if (guardBattle("初期化")) return;
+  stopBattle(true);
+  state.name = "UNIT-01";
+  state.color = COLORS[0];
+  state.stats = { POW: 6, ARM: 5, SPD: 6, CPU: 5, VIT: 8 };
+  state.tactics = { agg: 55, def: 40, hold: 30 };
+  state.modules = ["repair"];
+  state.budget = BASE_BUDGET;
+  state.wins = 0; state.losses = 0; state.cleared = {};
+  state.selectedEnemy = "scrap";
+  state.generation = 1;
+  state.pendingEvo = null;
+  state.evoHistory = [];
+  state.snapshots = [];
+  state.codeOpponents = [];
+  state.endlessFloor = 1; state.endlessBest = 0;
+  state.evoAdoptTotal = 0; state.codeWinTotal = 0; state.sim90Win = false;
+  state.achv = {}; state.evoCollection = {}; state.lastSim = null;
+  state.playerName = ""; state.onlineOptOut = false; state.poolSig = "";
+  state.friends = []; state.friendRecords = {}; state.onlineOpponents = [];
+  state.presets = [null, null, null]; state.speedMode = "1"; state.oppTab = "ladder";
+  friendCache = {};
+  prevDerived = { hp: null, int: null, crit: null };
+  evoBaseline = null;
+  clearProgress();
+  syncTacticInputs();
+  $("battleLog").innerHTML = "";
+  $("simResult").textContent = "";
+  $("importCode").value = ""; setImportFeedback("", true);
+  hideReport();
+  renderStatus(); renderOpponents(); renderDesign(); renderEvo(); renderCodeOpponents(); renderAchievements(); refreshExportCode(); renderPresets(); syncSpeedUI(); showScreen("home");
+  $("playerNameInput").value = "";
+  renderPublishState(); renderFriends(); renderDefense(null);
+  logLine("設計データを初期化しました（保存データも消去）。プレイヤーIDは端末ごとに維持されます。オンライン登録を消す場合は「公開しない」を押してください。", "l-sys");
+});
+
+function fitCanvas() {
+  var w = cv.parentElement.clientWidth;
+  if (w > 0) {
+    cv.width = Math.round(w);
+    // Narrow (phone) stages get extra height so the machines never clip.
+    cv.height = Math.round(w * (w < 520 ? 0.74 : 0.56));
+  }
+  drawIdle();
+}
+window.addEventListener("resize", fitCanvas);
+
+
+/* ================= SCREEN SWITCHING / HOME / PRESETS / SPEED ================= */
+var SCREEN_IDS = ["home", "design", "battle", "audit", "online", "records"];
+function showScreen(id, opts) {
+  opts = opts || {};
+  if (SCREEN_IDS.indexOf(id) < 0) id = "home";
+  if (state.playing && !opts.force) {
+    logLine("バトル中は画面を切り替えられません。バトル終了までロック中です。", "l-sys");
+    return;
+  }
+  state.currentScreen = id;
+  Array.prototype.forEach.call(document.querySelectorAll(".screen-section"), function (el) {
+    el.classList.toggle("screen-hidden", el.getAttribute("data-screen") !== id);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#screenNav button"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-goto") === id);
+  });
+  var sticky = $("battleSticky");
+  if (sticky) sticky.classList.toggle("show", id === "battle");
+  document.body.classList.toggle("battle-active", id === "battle");
+  if (!opts.keepScroll) window.scrollTo(0, 0);
+  if (id === "battle") setTimeout(fitCanvas, 30);
+  if (id === "audit") renderEvo();
+  if (id === "design") renderPresets();
+  renderHome();
+  if (!opts.skipSave) saveProgress();
+}
+function renderHome() {
+  var av = $("homeAvatar");
+  if (!av) return;
+  av.innerHTML = botSVG(state.color, dominantStat(state.stats), 96);
+  $("homeName").textContent = state.name;
+  var nx = nextUncleared();
+  $("homeMeta").textContent = "第" + state.generation + "世代 ／ " + rankName() + " ／ " + state.wins + "勝 " + state.losses + "敗 ／ 撃破 " + clearedCount() + " / " + ENEMIES.length;
+  $("homeNext").textContent = nx ? ("次の相手：" + nx.name + "｜" + nx.title) : "ラダー制覇！ エンドレスで記録更新に挑戦できます。";
+  var hasEvo = !!(state.pendingEvo && state.pendingEvo.branches && state.pendingEvo.branches.length);
+  var hab = $("homeAuditBtn");
+  if (hab) {
+    hab.classList.toggle("attention", hasEvo);
+    $("homeAuditText").textContent = hasEvo ? ("進化候補 " + state.pendingEvo.branches.length + " 系統が監査待ちです") : "進化系統の採用／却下／巻き戻し";
+  }
+  var nab = $("navAuditBtn");
+  if (nab) {
+    nab.classList.toggle("attention", hasEvo);
+    nab.textContent = hasEvo ? "監査（候補あり）" : "監査";
+  }
+}
+function applyOppTab() {
+  var tab = state.oppTab || "ladder";
+  Array.prototype.forEach.call(document.querySelectorAll("#oppTabs button"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-opp-tab") === tab);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#oppList .opp"), function (el) {
+    el.style.display = el.getAttribute("data-cat") === tab ? "" : "none";
+  });
+  var hg = $("oppHintGhost"), hc = $("oppHintCode"), he = $("oppHintEndless");
+  if (hg) hg.hidden = tab !== "ghost";
+  if (hc) hc.hidden = tab !== "code";
+  if (he) he.hidden = tab !== "endless";
+  // if the selected opponent is in another tab, keep selection (VS panel still shows it)
+}
+function setOppTab(tab) {
+  if (guardBattle("相手カテゴリの変更")) return;
+  state.oppTab = tab;
+  applyOppTab();
+  saveProgress();
+}
+function renderPresets() {
+  var grid = $("presetGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  for (var i = 0; i < 3; i++) {
+    (function (idx) {
+      var pr = state.presets[idx];
+      var card = document.createElement("div");
+      card.className = "preset-card";
+      var sum = pr ? ("合計 " + statSum(pr.snap.stats) + "pt ／ " + (pr.snap.modules.length ? pr.snap.modules.map(moduleName).join("・") : "モジュールなし") + " ／ マシン名：" + pr.snap.name) : "空きスロットです。「保存」で今の設計をここに残せます。";
+      card.innerHTML = '<input class="p-name" type="text" maxlength="20" placeholder="プリセット' + (idx + 1) + 'の名前" value="' + (pr ? escHtml(pr.name) : "") + '" aria-label="プリセット' + (idx + 1) + 'の名前">'
+        + '<div class="p-sum">' + escHtml(sum) + '</div>'
+        + '<div class="p-btns"><button type="button" class="btn btn-primary" data-p-save>保存</button>'
+        + '<button type="button" class="btn" data-p-load' + (pr ? "" : " disabled") + '>読込</button>'
+        + '<button type="button" class="btn" data-p-del' + (pr ? "" : " disabled") + '>削除</button></div>';
+      var nameInput = card.querySelector(".p-name");
+      nameInput.disabled = battleLock;
+      card.querySelector("[data-p-save]").disabled = battleLock;
+      card.querySelector("[data-p-save]").addEventListener("click", function () {
+        if (guardBattle("プリセットの保存")) return;
+        var nm = nameInput.value.trim() || ("プリセット" + (idx + 1));
+        state.presets[idx] = { name: nm.slice(0, 20), snap: designSnapshot() };
+        saveProgress(); renderPresets();
+        logLine("設計プリセット「" + state.presets[idx].name + "」を保存しました。", "l-sys");
+      });
+      var loadBtn = card.querySelector("[data-p-load]");
+      if (loadBtn) loadBtn.addEventListener("click", function () {
+        if (guardBattle("プリセットの読込")) return;
+        var p2 = state.presets[idx];
+        if (!p2) return;
+        applySnapshot(p2.snap);
+        syncTacticInputs();
+        onDesignChanged();
+        renderPresets();
+        logLine("設計プリセット「" + p2.name + "」を読み込みました。", "l-sys");
+      });
+      var delBtn = card.querySelector("[data-p-del]");
+      if (delBtn) delBtn.addEventListener("click", function () {
+        if (guardBattle("プリセットの削除")) return;
+        var p3 = state.presets[idx];
+        state.presets[idx] = null;
+        saveProgress(); renderPresets();
+        logLine("設計プリセット「" + (p3 ? p3.name : "") + "」を削除しました。", "l-sys");
+      });
+      grid.appendChild(card);
+    })(i);
+  }
+}
+function syncSpeedUI() {
+  Array.prototype.forEach.call(document.querySelectorAll("#speedCtrl button"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-speed") === state.speedMode);
+  });
+}
+function setSpeedMode(mode) {
+  state.speedMode = mode;
+  syncSpeedUI();
+  saveProgress();
+  if (mode === "skip" && state.playing && play && !play.finished) {
+    // jump straight to the result of the running battle
+    setHp("P", play.res.endHpA, play.res.fighterA.maxHp);
+    setHp("E", play.res.endHpB, play.res.fighterB.maxHp);
+    logLine("速度を「結果までスキップ」に切り替えました。結果を表示します。", "l-sys");
+    finishBattle();
+  }
+}
+function setupScreenUI() {
+  // move the real battle buttons into the fixed bottom bar (listeners preserved)
+  var slot = $("battleStickySlot");
+  var actions = document.querySelector(".arena-actions");
+  if (slot && actions) {
+    ["fightBtn", "simBtn", "simResult"].forEach(function (id) {
+      var el = $(id);
+      if (el) slot.appendChild(el);
+    });
+    actions.style.display = "none";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function (b) {
+    b.addEventListener("click", function () { showScreen(b.getAttribute("data-goto")); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#oppTabs button"), function (b) {
+    b.addEventListener("click", function () { setOppTab(b.getAttribute("data-opp-tab")); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#speedCtrl button"), function (b) {
+    b.addEventListener("click", function () { setSpeedMode(b.getAttribute("data-speed")); });
+  });
+  syncSpeedUI();
+}
+
+/* ================= INIT ================= */
+var restoredSave = loadProgress();
+buildDesignUI();
+syncTacticInputs();
+renderStatus();
+renderOpponents();
+renderDesign();
+renderEvo();
+renderCodeOpponents();
+renderAchievements();
+checkAchievements(true);
+refreshExportCode();
+initOnline();
+setupScreenUI();
+renderPresets();
+showScreen(restoredSave ? state.currentScreen : "home", { skipSave: true, force: true });
+fitCanvas();
+if (restoredSave) {
+  logLine("保存データを読み込みました：第" + state.generation + "世代・" + state.wins + "勝 " + state.losses + "敗から再開します。", "l-sys");
+  if (state.codeOpponents.length) logLine("保存済みのコード対戦相手 " + state.codeOpponents.length + " 体を読み込みました。", "l-sys");
+  if (state.pendingEvo) logLine("未決定の進化候補が残っています。進化監査 v2 で採用／却下を選んでください。", "l-sys");
+} else {
+  logLine("設計が完了したら「バトル開始」。まずは SCRAP-01 で感触を掴もう。", "l-sys");
+}
+</script>
+  </body>
+</html>
