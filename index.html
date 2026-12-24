@@ -2114,11 +2114,11 @@ var EVO_ARCHETYPES = [
   },
   {
     id: "tempo", label: "疾風演算適応",
-    transfers: [["POW", "SPD", 2], ["ARM", "CPU", 1]],
-    tacticDelta: { agg: 5, def: 5, hold: 20 },
+    transfers: [["ARM", "SPD", 2], ["POW", "CPU", 1]],
+    tacticDelta: { agg: 5, def: 15, hold: -10 },
     favored: ["predict", "learning"],
     strength: "手数・回避・スキル回転が伸び、速い相手や装甲の厚い相手をスキルで崩せます。",
-    quirk: "スキル温存しすぎる過学習の傾向：とどめのタイミングを待ちすぎて、短期決戦型に押し切られる場面があります。"
+    quirk: "装甲を削りすぎる過学習の傾向：速度と演算に寄せて装甲が薄くなったため、回避が外れた一撃で大きく崩れる場面があります。"
   }
 ];
 function statLabel(key) {
